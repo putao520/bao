@@ -36,8 +36,8 @@
 ## 6. Integration closure
 
 - [x] 6.1 Rerun the full version-triangle scan and verify zero UNPUBLISHED-BUMP rows for the touched crates (CLI exclusions remain the only expected non-published entries)
-- [ ] 6.2 Final farm `cargo check -p bao-core` with the final lock verifies RC=0
-- [ ] 6.3 Commit and push the change; verify `git log origin/master..HEAD` is empty and the remote reports the new tip
+- [x] 6.2 Final farm `cargo check -p bao-core` with the final lock verifies RC=0 (Finished `dev` in 2m44s)
+- [x] 6.3 Commit and push the change; verify `git log origin/master..HEAD` is empty and the remote reports the new tip
 
 ## Workflow follow-up
 
