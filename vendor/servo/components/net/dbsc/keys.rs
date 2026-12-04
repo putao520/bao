@@ -25,7 +25,7 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
-use rsa::RsaPrivateKey;
+use rsa::PrivateKey;
 use rsa::pkcs1v15::SigningKey;
 use rsa::signature::{SignatureEncoding, Signer};
 use rsa::traits::PublicKeyParts;
@@ -36,7 +36,7 @@ use crate::dbsc::model::DbscAlgorithm;
 /// A session's proof-of-possession key material.
 #[derive(Clone)]
 pub(crate) enum DbscKeyPair {
-    Rsa(RsaPrivateKey),
+    Rsa(PrivateKey),
 }
 
 /// The public JWK form sent in the registration JWT header.
@@ -80,7 +80,7 @@ impl DbscKeyPair {
                 // draft's recommendation; generation cost is acceptable at
                 // session-creation time).
                 let mut rng = rand::rng();
-                let private_key = RsaPrivateKey::new(&mut rng, 2048).ok()?;
+                let private_key = PrivateKey::new(&mut rng, 2048).ok()?;
                 Some(DbscKeyPair::Rsa(private_key))
             },
             DbscAlgorithm::Es256 | DbscAlgorithm::None => None,

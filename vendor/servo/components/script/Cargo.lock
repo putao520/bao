@@ -382,7 +382,7 @@ dependencies = [
 
 [[package]]
 name = "bao-mozjs"
-version = "0.24.5"
+version = "0.24.6"
 dependencies = [
  "bao-mozjs-sys",
  "bindgen",
@@ -395,7 +395,7 @@ dependencies = [
 
 [[package]]
 name = "bao-mozjs-collator-glue"
-version = "153.3.0"
+version = "153.3.1"
 dependencies = [
  "arraystring",
  "arrayvec",
@@ -408,7 +408,7 @@ dependencies = [
 
 [[package]]
 name = "bao-mozjs-icu-collator"
-version = "153.3.0"
+version = "153.3.1"
 dependencies = [
  "bao-mozjs-icu-collator-data",
  "bao-mozjs-icu-collections",
@@ -431,7 +431,7 @@ version = "153.3.0"
 
 [[package]]
 name = "bao-mozjs-icu-collections"
-version = "153.3.0"
+version = "153.3.1"
 dependencies = [
  "displaydoc",
  "icu_casemap",
@@ -444,7 +444,7 @@ dependencies = [
 
 [[package]]
 name = "bao-mozjs-icu-normalizer"
-version = "153.3.0"
+version = "153.3.1"
 dependencies = [
  "bao-mozjs-icu-collections",
  "bao-mozjs-icu-normalizer-data",
@@ -472,7 +472,7 @@ dependencies = [
 
 [[package]]
 name = "bao-mozjs-normalizer-glue"
-version = "153.3.0"
+version = "153.3.1"
 dependencies = [
  "bao-mozjs-icu-normalizer",
  "cbindgen",
@@ -483,7 +483,7 @@ dependencies = [
 
 [[package]]
 name = "bao-mozjs-properties-glue"
-version = "153.3.0"
+version = "153.3.1"
 dependencies = [
  "bao-mozjs-icu-collections",
  "cbindgen",
@@ -505,7 +505,7 @@ version = "153.3.0-0"
 
 [[package]]
 name = "bao-mozjs-sys"
-version = "153.3.0-5"
+version = "153.3.0-6"
 dependencies = [
  "bao-mozjs-collator-glue",
  "bao-mozjs-locale-glue",
@@ -538,14 +538,14 @@ dependencies = [
 
 [[package]]
 name = "bao-mozjs-utf16-iter"
-version = "153.3.0"
+version = "153.3.1"
 dependencies = [
  "bao-mozjs-icu-collections",
 ]
 
 [[package]]
 name = "bao-mozjs-utf8-iter"
-version = "153.3.0"
+version = "153.3.1"
 dependencies = [
  "bao-mozjs-icu-collections",
 ]
@@ -1213,7 +1213,7 @@ dependencies = [
 
 [[package]]
 name = "bao-servo-script"
-version = "0.5.40"
+version = "0.5.41"
 dependencies = [
  "accesskit",
  "aes",
@@ -1745,7 +1745,7 @@ dependencies = [
 
 [[package]]
 name = "bao-usvg"
-version = "0.48.1"
+version = "0.48.2"
 dependencies = [
  "base64 0.23.1",
  "data-url",
@@ -2480,9 +2480,9 @@ checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
 
 [[package]]
 name = "crypto-bigint"
-version = "0.7.5"
+version = "0.7.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a52aa3fcda4e6302a9f48734f234d35d4721b96f8fe07d073f07ce9df4f0271"
+checksum = "914c195c4d7fbc5ed7f88d14cbf85914d5c664967658d43404b263913a477e82"
 dependencies = [
  "cpubits",
  "ctutils",
@@ -2572,9 +2572,9 @@ dependencies = [
 
 [[package]]
 name = "ctutils"
-version = "0.4.2"
+version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d5515a3834141de9eafb9717ad39eea8247b5674e6066c404e8c4b365d2a29e"
+checksum = "261af4dc7a06ea8a527a8717d8cbba3417530d6ea14e1edb3de6b67806be474f"
 dependencies = [
  "cmov",
  "subtle",
@@ -2783,6 +2783,7 @@ dependencies = [
  "const-oid",
  "crypto-common 0.2.2",
  "ctutils",
+ "zeroize",
 ]
 
 [[package]]
@@ -6355,17 +6356,20 @@ dependencies = [
 
 [[package]]
 name = "rsa"
-version = "0.10.0-rc.19"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33405e321e16ef941ca66e254f6904c3aafd3c7ff001fb88bf11c73eb75c2b85"
+checksum = "23e77fd77e0dea28b3011fd62d15445b7de7959333b0276d930e03be0f755699"
 dependencies = [
  "const-oid",
  "crypto-bigint",
+ "crypto-common 0.2.2",
  "crypto-primes",
  "digest 0.11.3",
+ "hmac",
  "pkcs1",
  "pkcs8",
  "rand_core 0.10.1",
+ "sha2 0.11.0",
  "signature",
  "spki",
  "zeroize",
