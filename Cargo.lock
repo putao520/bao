@@ -461,7 +461,7 @@ dependencies = [
 
 [[package]]
 name = "bao-browser"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "bao-mozjs",
  "bao-servo",
@@ -3418,7 +3418,7 @@ dependencies = [
 
 [[package]]
 name = "bun_http"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "bao_boringssl_bridge",
  "bao_native_stubs",
@@ -4029,7 +4029,7 @@ dependencies = [
 
 [[package]]
 name = "bun_sha_hmac"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "bun_boringssl",
  "bun_boringssl_sys",
@@ -4272,7 +4272,7 @@ dependencies = [
 
 [[package]]
 name = "bun_uws"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "bstr",
  "bun_base64",
@@ -4289,7 +4289,7 @@ dependencies = [
 
 [[package]]
 name = "bun_uws_sys"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "bitflags 2.11.1",
  "bstr",

@@ -8,7 +8,7 @@ name = "bun_uws_sys"
 # explicit `typename` on dependent-type callback params (a form clang 15+
 # only; clang 14 — rust:1-bookworm / MW desktop image — rejected all 9
 # sites). Clean rust:1-bookworm consumer probe: cargo check RC=0.
-version = "0.2.4"
+version = "0.2.5"
 edition.workspace = true
 description.workspace = true
 license.workspace = true
