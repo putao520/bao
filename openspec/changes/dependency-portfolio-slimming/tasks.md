@@ -27,8 +27,8 @@
 ## 5. Verification and closure
 
 - [x] 5.1 Final farm `cargo check -p bao-core` with the final lock verifies RC=0 (done: `bao-remote-build check -p bao-core` exited 0, `Finished dev profile in 2.64s`, zero `^error` lines)
-- [ ] 5.2 Commit the audit deliverables + convergence edits and push; verify `git log origin/master..HEAD` is empty
-- [ ] 5.3 Update the report with the accepted-swap backlog (candidates rated `migrate` left for follow-up changes) and verify the backlog is committed with the change
+- [x] 5.2 Commit the audit deliverables + convergence edits and push; verify `git log origin/master..HEAD` is empty (done: commit 671b2bc9c pushed; `git log origin/master..HEAD` = 0)
+- [x] 5.3 Update the report with the accepted-swap backlog (candidates rated `migrate` left for follow-up changes) and verify the backlog is committed with the change (done: report section “Accepted-swap backlog” committed in 671b2bc9c; no `migrate` candidate exists, five ranked follow-up candidates carry test-ci benchmark gates)
 
 ## Workflow follow-up
 
