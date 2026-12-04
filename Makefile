@@ -1,7 +1,7 @@
 # Bao (包子) — 顶层 Makefile
 # 仅承载 lint / BCE 门禁等开发者工具 target,真正的构建由 cargo 驱动。
 
-.PHONY: bce-check bce-gc-unsafe bce-gc-unsafe-ast bce-gc-unsafe-py bce-ast-catch-fallback bce-spec-id
+.PHONY: bce-check bce-gc-unsafe bce-gc-unsafe-ast bce-gc-unsafe-py bce-ast-catch-fallback bce-spec-id test-rel-cargo-gate test-rel-wpt-gate test-rel-freshness test-rel-windows
 
 # BCE 防复发门禁集合 —— 未来新增的 BCE 扫描器在这里追加依赖
 # @trace REQ-SPEC-002
@@ -40,3 +40,27 @@ bce-ast-catch-fallback:
 # id-registry 分配 API-{DOMAIN}-{N},禁止手写 method-path id,禁止追加 baseline。
 bce-spec-id:
 	@cargo run -p bao_lints -- spec-id .spec/ --baseline .github/baseline-spec-id.txt
+
+# 测试可靠性机器门 (OpenSpec change: improve-test-reliability)
+# 三个 fail-closed 薄门,协议 SSOT 见 scripts/test-rel/TRIAGE.md:
+#   test-rel-cargo-gate / test-rel-wpt-gate — 运行模式门(plain cargo test 多线程 /
+#     WPT 非 test-ci profile 二进制,两类已证实的误用形态)
+#   test-rel-freshness — 测试二进制新鲜度门(陈旧二进制假绿类;CARGO_TARGET_DIR 由环境注入)
+#   test-rel-windows — Windows 交叉编译准入检查(e239 准入律;命中即输出准入清单)
+# 门只拦错误调用形态/报告发现,不改变任何测试语义。
+
+# 用法: make test-rel-cargo-gate CARGO_TEST_ARGS="cargo test -p bao_browser ..."
+test-rel-cargo-gate:
+	@python3 -I scripts/test-rel/run-mode-gate.py cargo-test $(CARGO_TEST_ARGS)
+
+# 用法: make test-rel-wpt-gate WPT_BINARY=/path/to/bao
+test-rel-wpt-gate:
+	@python3 -I scripts/test-rel/run-mode-gate.py wpt-binary $(WPT_BINARY)
+
+# 用法: make test-rel-freshness FRESHNESS_ARGS="--binary <test-bin> <src-dirs...>"
+test-rel-freshness:
+	@python3 -I scripts/test-rel/freshness-gate.py $(FRESHNESS_ARGS)
+
+# 用法: make test-rel-windows RANGE=<commit-range>(缺省扫 working tree)
+test-rel-windows:
+	@python3 -I scripts/test-rel/windows-admission.py $(RANGE)

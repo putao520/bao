@@ -1,5 +1,11 @@
 # cargo-nextest configuration.
 #
+# Quarantine metadata convention (OpenSpec change: improve-test-reliability):
+# every [[profile.default.overrides]] entry MUST carry `diagnosed:` / `evidence:` /
+# `task:` lines in its comment block at creation time (protocol SSOT:
+# scripts/test-rel/TRIAGE.md). Release criterion: the quarantined test passes a
+# full-fleet run under its reserved-thread configuration → removal review.
+#
 # Test resource isolation (task: bun_http h2 tail flake):
 #
 # `connection_deadline_both_directions_under_oversubscription` deliberately
@@ -18,6 +24,7 @@
 # do this), so its spinners never co-run with the fleet. No test code or
 # assertions are weakened.
 [[profile.default.overrides]]
+# diagnosed: legacy(建块早于 2026-08-31,原注释未记日期) | evidence: 舰队批量尾 flake(3× 超订阅 runq~60/20 核),隔离绿;socket/conntrack 耗尽实测排除(TIME_WAIT 277/262144) | task: legacy — bun_http h2 tail flake(原注释无任务号)
 filter = 'package(bun_http) and test(connection_deadline_both_directions_under_oversubscription)'
 threads-required = "num-test-threads"
 
@@ -40,6 +47,7 @@ threads-required = "num-test-threads"
 # never co-run with the fleet (same documented mechanism as the hog above).
 # No test code or assertions are weakened.
 [[profile.default.overrides]]
+# diagnosed: 2026-08-31 | evidence: suite 单独 default -j 复现 1 fail,-j 4 1747/1747 绿,隔离/模块/成对共跑 ~90× deadline 余量(调度饥饿非逻辑回归) | task: 2026-08-27..31 absorb-wave closure
 filter = 'package(bao-browser) and test(h2_fetch_node_stack_e2e_tests)'
 threads-required = "num-test-threads"
 
@@ -62,6 +70,7 @@ threads-required = "num-test-threads"
 # module-level filter per the precedent — the module currently holds exactly
 # this one full-engine test). No test code or assertions are weakened.
 [[profile.default.overrides]]
+# diagnosed: 2026-09-10 | evidence: 隔离 ~16.7s(4× 余量)绿;舰队 1 红/3 跑(v61 FAIL 62.952s "h2 document never arrived"),fleet-only 恒不隔离复现 | task: v61 final certification batch
 filter = 'package(bao-browser) and test(page_net_bun_full_matrix_e2e_tests)'
 threads-required = "num-test-threads"
 
@@ -83,6 +92,7 @@ threads-required = "num-test-threads"
 # module holds seven tests and only this one is deadline-flake evidence). No
 # test code or assertions are weakened.
 [[profile.default.overrides]]
+# diagnosed: 2026-09-10 | evidence: 隔离绿 2/2;舰队 default 并发下 poll 环饿过 120ms 重写窗,e62 该 suite 唯一残留红(fleet-only) | task: e62 full-suite certification batch
 filter = 'package(bun_runtime) and test(fs_watch_file_stat_polling_fires)'
 threads-required = "num-test-threads"
 
@@ -104,6 +114,7 @@ threads-required = "num-test-threads"
 # co-runs with the fleet (same documented mechanism as the four entries
 # above). No test code or assertions are weakened.
 [[profile.default.overrides]]
+# diagnosed: 2026-09-26 | evidence: 隔离 0.845s(~12× 余量)绿;舰队 -j 4+并发编译负载下 SIGINT 投递/中断回调调度饿过 10s 窗;舰队失败后窄域复跑即绿 | task: coverage-wave full-suite gate
 filter = 'package(bao-browser) and test(sigint_cancels_runaway_under_timeout)'
 threads-required = "num-test-threads"
 
@@ -136,6 +147,7 @@ threads-required = "num-test-threads"
 # Test-level filter: the module holds exactly one test. No test code or
 # assertions are weakened.
 [[profile.default.overrides]]
+# diagnosed: 2026-10-05 | evidence: e87 电池首窗零 egress 死,隔离复跑(fresh process)全链绿;双面归因=deadline 全引擎 boot 舰队饥饿+进程级状态累积(shared-process battery 结构性不适配全引擎测试) | task: e87 battery / REQ-BRW-002 test-infrastructure fidelity
 filter = 'package(bao-browser) and test(https_popup_fetch_settles_under_ignore_certificate_errors)'
 threads-required = "num-test-threads"
 
@@ -159,6 +171,7 @@ threads-required = "num-test-threads"
 # co-runs with the fleet (same documented mechanism as the five entries
 # above). No test code or assertions are weakened.
 [[profile.default.overrides]]
+# diagnosed: 2026-10-19 | evidence: 隔离 0.17s/100 迭代(~30× 余量,load 48 下仍绿);1792-test 舰队(~2.4× 超订阅)恰一迭代 5ms 窗饿过(第六例 fleet-starvation 类) | task: e-final full-suite residual / REQ-ENG-007 test-infrastructure fidelity
 filter = 'package(bun_runtime) and test(cp_async_push_exit_latency_100x)'
 threads-required = "num-test-threads"
 
@@ -202,5 +215,6 @@ threads-required = "num-test-threads"
 # this entry only covers the shape the tripwire provably cannot see. No test
 # code or assertions are weakened.
 [[profile.default.overrides]]
+# diagnosed: 2026-10-23 | evidence: tripwire(PumpStuck)对单 tick 系统调用级 park 结构性不可达,退化为 1020s+ SLOW 楔死舰队;本 backstop 60s 终结转有界红 | task: E-c17pump two-layer coverage / REQ-ENG-010 test-infrastructure face
 filter = 'package(bun_runtime) and test(fetch_async_coverage_c17_tests)'
 slow-timeout = { period = "60s", terminate-after = 1 }

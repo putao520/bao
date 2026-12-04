@@ -256,6 +256,7 @@ StyleThread 栈 16MiB(bao 裁决 2026-10-15,原 8MiB 上游 parity):bao 不走�
 - **suite 结构约定**:新增集成测试一律放 `tests/suite/<name>_tests.rs` 并在 `tests/suite/main.rs` 加 `mod <name>_tests;`。**禁止在 `tests/` 顶层新建 `.rs` 文件**(每个都会重新变成独立全引擎 target),也禁止在 `tests/` 下新建含 `main.rs` 的子目录**(cargo 会 auto-discover 为新 target;共享 helper 用 `mod.rs` + `#[path]` 引入,参照 `tests/suite/node_conformance/mod.rs`、`tests/suite/common/`)
 - **WPT 波基线二进制 = opt 构建(2026-10-04,e45/e46 波裁决)**:WPT campaign 一律用 opt profile 二进制(`cargo build --profile test-ci -p bao_bin`,私有 CARGO_TARGET_DIR 防锁竞争);dev/debug_info 族二进制 DOM getter 每-op ~500ns 通胀 × 重 op 数测试 → 假 TIMEOUT/假 CRASH 族(B1 六格实录:debug 下 3 CRASH+3 TIMEOUT,opt 下 6/6 全绿)。CRASH+零 stderr 的静默死亡格先按「wptrunner SIGTERM 杀挂死浏览器」判别律分流(memory `wpt-crash-sigterm-harness-class.md`)再立缺陷假说
 - **DOM impl 契约静态门禁**:`python3 -I scripts/bindings-contract-check.py --contract <webidl...>`(写前读 codegen 生成的 trait 方法签名契约)/ `--check <impl.rs>`(写后静态 diff:方法集缺失/多余、cx|realm 句柄参与 Fallible 三态、import 反模式;宏 event_handler!/make_*! 族按 macros.rs 定义静态展开)。纯 Python 零 cargo,判别力自检 `--selftest`
+- **Flake 判别与门禁**:flake 三态判别/quarantine 生命周期/golden 诚实/波末门禁见 `scripts/test-rel/TRIAGE.md`(单一 SSOT,本节不复制);机器门经 Makefile:`test-rel-cargo-gate` / `test-rel-wpt-gate` / `test-rel-freshness` / `test-rel-windows`
 
 ### mozjs 构建经验
 
