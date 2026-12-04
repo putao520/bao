@@ -2486,7 +2486,7 @@ dependencies = [
 
 [[package]]
 name = "bao_boringssl_bridge"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "bao_crypto",
  "bun_boringssl",
@@ -2569,7 +2569,7 @@ dependencies = [
 
 [[package]]
 name = "bao_crypto"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "bun_boringssl_sys",
  "hex 0.4.3",
@@ -3024,7 +3024,7 @@ dependencies = [
 
 [[package]]
 name = "bun_boringssl"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "bun_alloc",
  "bun_boringssl_sys",
@@ -3057,7 +3057,7 @@ dependencies = [
 
 [[package]]
 name = "bun_bundler"
-version = "0.2.5"
+version = "0.2.7"
 dependencies = [
  "bitflags 2.11.1",
  "bstr",
@@ -3105,7 +3105,7 @@ dependencies = [
 
 [[package]]
 name = "bun_bunfig"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "bstr",
  "bun_alloc",
@@ -3472,7 +3472,7 @@ dependencies = [
 
 [[package]]
 name = "bun_install"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "bitflags 2.11.1",
  "bstr",
@@ -3755,7 +3755,7 @@ dependencies = [
 
 [[package]]
 name = "bun_paths"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "bitflags 2.11.1",
  "bstr",
@@ -4126,7 +4126,7 @@ dependencies = [
 
 [[package]]
 name = "bun_spawn"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "bstr",
  "bun_analytics",
@@ -4149,7 +4149,7 @@ dependencies = [
 
 [[package]]
 name = "bun_spawn_sys"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bstr",
  "bun_analytics",
@@ -4198,7 +4198,7 @@ dependencies = [
 
 [[package]]
 name = "bun_sys"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "bitflags 2.11.1",
  "bstr",
@@ -4272,7 +4272,7 @@ dependencies = [
 
 [[package]]
 name = "bun_uws"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "bstr",
  "bun_base64",
@@ -4342,7 +4342,7 @@ dependencies = [
 
 [[package]]
 name = "bun_windows_sys"
-version = "0.1.0"
+version = "0.2.3"
 
 [[package]]
 name = "bun_wyhash"

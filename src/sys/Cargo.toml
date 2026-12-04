@@ -1,6 +1,6 @@
 [package]
 name = "bun_sys"
-version = "0.2.2"
+version = "0.2.3"
 edition.workspace = true
 description.workspace = true
 license.workspace = true
@@ -28,7 +28,7 @@ bun_alloc.workspace = true
 # quiet_writer_write_all;workspace 定义被 10+ crate 共用,故 inline 收紧。
 bun_core = { path = "../bun_core", version = "0.2.0" }
 bun_errno.workspace = true
-bun_paths.workspace = true
+bun_paths = { path = "../paths", version = "0.2.1" }
 bun_windows_sys.workspace = true
 bun_wyhash.workspace = true
 thiserror.workspace = true
