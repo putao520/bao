@@ -1,6 +1,6 @@
 [package]
 name = "bun_core"
-version = "0.2.6"
+version = "0.2.7"
 # 0.1.15 (2026-09-17): #42 — posix_spawn_bun child signal sets were swapped;
 # child now starts from a clean default signal state (3384d1ca).
 # 0.1.1 (2026-08-19): explicit version — breaks workspace inheritance

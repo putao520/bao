@@ -118,7 +118,7 @@ bao-core = { path = "src/bao", version = "0.2.0" }
 bao_crypto = { path = "src/bao_crypto", version = "0.1.0" }
 bao_boringssl_bridge = { path = "src/bao_boringssl_bridge", version = "0.2.0" }
 bao_native_stubs = { path = "src/bao_native_stubs", version = "0.1.0" }
-bao_uloop = { path = "src/bao_uloop", version = "0.1.0" }
+bao_uloop = { path = "src/bao_uloop", version = "0.2.4" }
 
 # ─── External deps (from Bun upstream) ──────────────────────────────────────
 rust-argon2 = "3.0"
@@ -173,7 +173,7 @@ bun_bundler = { path = "src/bundler", version = "0.2.7" }
 bun_collections = { path = "src/collections", version = "0.2.2" }
 bun_collections_macros = { path = "src/collections_macros", version = "0.1.0" }
 bun_css = { path = "src/css", version = "0.2.3" }
-bun_errno = { path = "src/errno", version = "0.2.0" }
+bun_errno = { path = "src/errno", version = "0.2.1" }
 bun_glob = { path = "src/glob", version = "0.2.2" }
 bun_http = { path = "src/http", version = "0.2.6" }
 bun_install = { path = "src/install", version = "0.2.3" }
@@ -192,7 +192,7 @@ bun_watcher = { path = "src/watcher", version = "0.2.1" }
 bun_clap = { path = "src/clap", version = "0.2.0" }
 bun_clap_macros = { path = "src/clap_macros", version = "0.1.0" }
 bun_crash_handler = { path = "src/crash_handler", version = "0.2.5" }
-bun_dns = { path = "src/dns", version = "0.2.1" }
+bun_dns = { path = "src/dns", version = "0.2.2" }
 bun_dotenv = { path = "src/dotenv", version = "0.2.1" }
 bun_event_loop = { path = "src/event_loop", version = "0.2.2" }
 bun_exe_format = { path = "src/exe_format", version = "0.2.2" }
@@ -218,7 +218,7 @@ bun_standalone_graph = { path = "src/standalone_graph", version = "0.2.0" }
 bun_uws = { path = "src/uws", version = "0.2.1" }
 bun_wyhash = { path = "src/wyhash", version = "0.1.0" }
 bun_hash = { path = "src/hash", version = "0.1.0" }
-bun_core = { path = "src/bun_core", version = "0.2.6" }
+bun_core = { path = "src/bun_core", version = "0.2.7" }
 bun_core_macros = { path = "src/bun_core_macros", version = "0.1.0" }
 bun_output_tags = { path = "src/bun_output_tags", version = "0.1.0" }
 bun_router = { path = "src/router", version = "0.2.0" }
@@ -242,7 +242,7 @@ bun_boringssl = { path = "src/boringssl", version = "0.2.0" }
 bun_boringssl_sys = { path = "src/boringssl_sys", version = "0.2.0" }
 bun_lsquic_sys = { path = "src/lsquic_sys", version = "0.1.0" }
 bun_cares_sys = { path = "src/cares_sys", version = "0.2.1" }
-bun_libuv_sys = { path = "src/libuv_sys", version = "0.2.0" }
+bun_libuv_sys = { path = "src/libuv_sys", version = "0.2.1" }
 bun_simdutf_sys = { path = "src/simdutf_sys", version = "0.1.0" }
 bun_spawn_sys = { path = "src/spawn_sys", version = "0.2.0" }
 bun_tcc_sys = { path = "src/tcc_sys", version = "0.1.0" }

@@ -2658,7 +2658,7 @@ dependencies = [
 
 [[package]]
 name = "bao_uloop"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "bao_native_stubs",
  "bun_analytics",
@@ -3196,7 +3196,7 @@ dependencies = [
 
 [[package]]
 name = "bun_core"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "allocator-api2",
  "bstr",
@@ -3306,7 +3306,7 @@ dependencies = [
 
 [[package]]
 name = "bun_dns"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bun_alloc",
  "bun_cares_sys",
@@ -3338,7 +3338,7 @@ dependencies = [
 
 [[package]]
 name = "bun_errno"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "bun_core",
  "bun_libuv_sys",
@@ -3653,7 +3653,7 @@ dependencies = [
 
 [[package]]
 name = "bun_libuv_sys"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "bun_core",
  "bun_windows_sys",
@@ -3893,7 +3893,7 @@ dependencies = [
 
 [[package]]
 name = "bun_runtime"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "bao-mozjs",
  "bao-mozjs-sys",
