@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-exclude = ["vendor/servo", "vendor/ipc-channel", "vendor/stylo", "vendor/stylo_atoms", "vendor/stylo_dom", "vendor/stylo_malloc_size_of", "vendor/stylo_static_prefs", "vendor/stylo_traits", "vendor/selectors", "vendor/servo_arc", "vendor/to_shmem", "vendor/to_shmem_derive", "vendor/freetype-wrapper", "vendor/usvg", "vendor/resvg", "vendor/webrender", "vendor/surfman", "examples"]
+exclude = ["vendor/servo", "vendor/ipc-channel", "vendor/stylo", "vendor/stylo_atoms", "vendor/stylo_dom", "vendor/stylo_malloc_size_of", "vendor/stylo_static_prefs", "vendor/stylo_traits", "vendor/selectors", "vendor/servo_arc", "vendor/to_shmem", "vendor/to_shmem_derive", "vendor/freetype-wrapper", "vendor/usvg", "vendor/resvg", "vendor/webrender", "vendor/surfman", "vendor/webdriver", "examples"]
 members = [
     # Public unified library entry (consumers depend on package `bao` only).
     "src/bao",
@@ -482,6 +482,20 @@ map_identity = "allow"
 # this chain (dual lock).
 [patch.crates-io]
 freetype = { path = "vendor/freetype-wrapper" }
+
+# BAO PATCH (2026-12-04, dependabot GHSA-8wcq-xq25-7fhm): vendored `webdriver`
+# 0.54.0 (pristine crates.io source, MPL-2.0) with its VESTIGIAL `cookie`
+# dependency removed. Upstream 0.54.0's only use of the `cookie` crate was a
+# dead `extern crate cookie;` declaration (the W3C protocol Cookie struct in
+# src/common.rs is its own type; zero `cookie::` API paths in the source), yet
+# the dependency pin resolved registry `cookie 0.16.x` (< patched 0.18.3) into
+# the graph. webdriver 0.54.0 is the latest crates.io release (2026-06-02)
+# with no newer version to bump to, so the dead-dependency removal is the
+# root cure: the vulnerable crate leaves the dependency graph physically.
+# Name stays `webdriver` ([patch] keeps the original package name, cf. W0b
+# note). examples/* mirror this entry (their workspaces do not inherit root
+# patches — same rule as the freetype entry below).
+webdriver = { path = "vendor/webdriver" }
 
 # BAO PATCH (2026-10-29): [patch.crates-io] usvg entry REMOVED (was the
 # clip-path-recursion-001 vendored patched usvg 0.48.1). The fork is renamed

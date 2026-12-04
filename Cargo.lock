@@ -485,7 +485,7 @@ dependencies = [
  "bun_url",
  "bun_uws",
  "cdp-server",
- "cookie 0.18.1",
+ "cookie",
  "dashmap",
  "dpi",
  "euclid",
@@ -805,7 +805,7 @@ dependencies = [
  "bao-stylo",
  "bao-stylo-traits",
  "bitflags 2.11.1",
- "cookie 0.18.1",
+ "cookie",
  "crossbeam-channel",
  "dpi",
  "env_logger",
@@ -1152,7 +1152,7 @@ dependencies = [
  "bao-stylo-traits",
  "bitflags 2.11.1",
  "content-security-policy",
- "cookie 0.18.1",
+ "cookie",
  "crossbeam-channel",
  "euclid",
  "http",
@@ -1268,7 +1268,7 @@ dependencies = [
 name = "bao-servo-hyper-serde"
 version = "0.5.3"
 dependencies = [
- "cookie 0.18.1",
+ "cookie",
  "headers",
  "http",
  "hyper",
@@ -1394,7 +1394,7 @@ dependencies = [
  "bao-stylo-malloc-size-of",
  "bytes",
  "content-security-policy",
- "cookie 0.18.1",
+ "cookie",
  "crossbeam-channel",
  "data-url",
  "encoding_rs",
@@ -1678,7 +1678,7 @@ dependencies = [
  "bytes",
  "chrono",
  "content-security-policy",
- "cookie 0.18.1",
+ "cookie",
  "crossbeam-channel",
  "data-url",
  "fst",
@@ -1744,7 +1744,7 @@ dependencies = [
  "bao_ipc",
  "bytes",
  "content-security-policy",
- "cookie 0.18.1",
+ "cookie",
  "crossbeam-channel",
  "data-url",
  "headers",
@@ -1953,7 +1953,7 @@ dependencies = [
  "chardetng",
  "chrono",
  "content-security-policy",
- "cookie 0.18.1",
+ "cookie",
  "crossbeam-channel",
  "crypto-bigint",
  "cshake",
@@ -2224,7 +2224,7 @@ dependencies = [
  "bao-servo-url",
  "bao-stylo-traits",
  "base64 0.23.1",
- "cookie 0.18.1",
+ "cookie",
  "crossbeam-channel",
  "euclid",
  "http",
@@ -4845,19 +4845,9 @@ dependencies = [
 
 [[package]]
 name = "cookie"
-version = "0.16.2"
+version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e859cd57d0710d9e06c381b550c06e76992472a8c6d527aecd2fc673dcc231fb"
-dependencies = [
- "time",
- "version_check",
-]
-
-[[package]]
-name = "cookie"
-version = "0.18.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ddef33a339a91ea89fb53151bd0a4689cfce27055c291dfa69945475d22c747"
+checksum = "d55f2d6c30eeec7d5c6f98bd4395d4abb1895629eab97ee6522d340623615f8a"
 dependencies = [
  "time",
  "version_check",
@@ -9938,9 +9928,9 @@ dependencies = [
 
 [[package]]
 name = "rustls"
-version = "0.23.45"
+version = "0.23.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0d41d731c7d2f962d1ccc364cec258de3c0e93b38c2fb3ba97ac74513048d634"
+checksum = "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
 dependencies = [
  "log",
  "once_cell",
@@ -11994,12 +11984,9 @@ dependencies = [
 [[package]]
 name = "webdriver"
 version = "0.54.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "799eea1e97dc3b3505b178be76e301138ced2af3b62490d8d932ace71168a948"
 dependencies = [
  "base64 0.22.1",
  "bytes",
- "cookie 0.16.2",
  "http",
  "icu_segmenter",
  "log",
