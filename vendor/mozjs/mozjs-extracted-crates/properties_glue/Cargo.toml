@@ -4,13 +4,13 @@ description = "copy of properties_glue for mozjs-sys"
 links = "properties_glue"
 repository = "https://github.com/servo/mozjs"
 name = "bao-mozjs-properties-glue"
-version = "153.3.0"
+version = "153.3.1"
 edition = "2021"
 rust-version.workspace = true
 
 [dependencies]
 icu_properties = "2.1.2"
-icu_collections = { features = ["alloc"], package = "bao-mozjs-icu-collections", version = "=153.3.0", path = "../icu_collections" }
+icu_collections = { features = ["alloc"], package = "bao-mozjs-icu-collections", version = "=153.3.1", path = "../icu_collections" }
 icu_casemap = "2"
 
 [build-dependencies.cbindgen]

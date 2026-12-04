@@ -13,7 +13,7 @@
 edition = "2021"
 rust-version = "1.83"
 name = "bao-mozjs-icu-collections"
-version = "153.3.0"
+version = "153.3.1"
 authors = ["The ICU4X Project Developers"]
 build = false
 include = [
