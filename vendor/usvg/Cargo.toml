@@ -155,8 +155,10 @@ version = "0.1"
 optional = true
 
 # BAO PATCH (bao, clip-path-recursion-001): upstream's `[dev-dependencies.once_cell]`
-# is removed. It is only consumed by upstream's own test-suite, which is excluded
-# from the packaged crate (`exclude = ["tests"]`), and cargo refuses to run tests
-# for a `[patch.crates-io]`-replaced non-member package that declares
-# dev-dependencies. Zero effect on the lockfile or on any consumer build.
+# is removed — it is only consumed by upstream's own test-suite, and cargo refuses
+# to run tests for a `[patch.crates-io]`-replaced non-member package that declares
+# dev-dependencies. `tests/` now ships in the packaged crate (the upstream
+# `exclude = ["tests"]` was dropped in 0.48.3 so the bao clip-cycle regression
+# travels with the published tarball). Zero effect on the lockfile or on any
+# consumer build.
 
