@@ -115,9 +115,9 @@ rust-version = "1.89"
 mozjs = { path = "vendor/mozjs/mozjs", package = "bao-mozjs", version = "^0.24.1" }
 mozjs_sys = { path = "vendor/mozjs/mozjs-sys", package = "bao-mozjs-sys", version = "^153.3.0-1" }
 bao-core = { path = "src/bao", version = "0.2.0" }
-bao_crypto = { path = "src/bao_crypto", version = "0.1.0" }
-bao_boringssl_bridge = { path = "src/bao_boringssl_bridge", version = "0.2.0" }
-bao_native_stubs = { path = "src/bao_native_stubs", version = "0.1.0" }
+bao_crypto = { path = "src/bao_crypto", version = "0.1.14" }
+bao_boringssl_bridge = { path = "src/bao_boringssl_bridge", version = "0.2.4" }
+bao_native_stubs = { path = "src/bao_native_stubs", version = "0.1.19" }
 bao_uloop = { path = "src/bao_uloop", version = "0.2.4" }
 
 # ─── External deps (from Bun upstream) ──────────────────────────────────────
@@ -199,7 +199,7 @@ bun_exe_format = { path = "src/exe_format", version = "0.2.2" }
 bun_highway = { path = "src/highway", version = "0.1.1" }
 bun_http_types = { path = "src/http_types", version = "0.2.1" }
 bun_install_types = { path = "src/install_types", version = "0.2.1" }
-bun_js_parser = { path = "src/js_parser", version = "^0.2.3" }
+bun_js_parser = { path = "src/js_parser", version = "0.2.4" }
 bun_js_printer = { path = "src/js_printer", version = "0.2.4" }
 bun_ast = { path = "src/ast", version = "0.2.3" }
 bun_picohttp = { path = "src/picohttp", version = "0.2.0" }
@@ -232,15 +232,15 @@ bun_output = { path = "src/output", version = "0.2.0" }
 # 5 个 .workspace 消费者(bao_browser/bao_cli/bao_engine/bao_bundler/bao_stealth)req 随此继承。
 # (bao_browser/bao_cli/bao_engine/bao_bundler/bao_stealth)req 随此继承。
 bun_runtime = { path = "src/bao_runtime", version = "^0.6" }
-bao_workflow_host = { path = "src/bao_workflow_host", version = "0.2.0" }
+bao_workflow_host = { path = "src/bao_workflow_host", version = "0.2.2" }
 bun_which = { path = "src/which", version = "0.2.0" }
 bun_transpiler = { path = "src/transpiler", version = "0.2.0" }
 
 bun_jsc_macros = { path = "src/jsc_macros", version = "0.1.0" }
 bun_lolhtml_sys = { path = "src/lolhtml_sys", version = "0.2.0" }
-bun_boringssl = { path = "src/boringssl", version = "0.2.0" }
-bun_boringssl_sys = { path = "src/boringssl_sys", version = "0.2.0" }
-bun_lsquic_sys = { path = "src/lsquic_sys", version = "0.1.0" }
+bun_boringssl = { path = "src/boringssl", version = "0.2.4" }
+bun_boringssl_sys = { path = "src/boringssl_sys", version = "0.3.0" }
+bun_lsquic_sys = { path = "src/lsquic_sys", version = "0.1.13" }
 bun_cares_sys = { path = "src/cares_sys", version = "0.2.1" }
 bun_libuv_sys = { path = "src/libuv_sys", version = "0.2.1" }
 bun_simdutf_sys = { path = "src/simdutf_sys", version = "0.1.0" }

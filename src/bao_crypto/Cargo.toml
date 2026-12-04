@@ -1,6 +1,6 @@
 [package]
 name = "bao_crypto"
-version = "0.1.13"
+version = "0.1.14"
 edition.workspace = true
 description.workspace = true
 license.workspace = true
@@ -11,6 +11,6 @@ readme = "README.md"
 workspace = true
 
 [dependencies]
-bun_boringssl_sys = { path = "../boringssl_sys", version = "^0.2.0" }
+bun_boringssl_sys = { path = "../boringssl_sys", version = "^0.3.0" }
 hex = "0.4"
 thiserror.workspace = true

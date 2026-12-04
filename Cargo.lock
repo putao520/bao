@@ -1643,7 +1643,7 @@ dependencies = [
 
 [[package]]
 name = "bao-servo-net"
-version = "0.5.43"
+version = "0.5.44"
 dependencies = [
  "async-compression",
  "async-recursion",
@@ -2486,7 +2486,7 @@ dependencies = [
 
 [[package]]
 name = "bao_boringssl_bridge"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "bao_crypto",
  "bun_boringssl",
@@ -2569,7 +2569,7 @@ dependencies = [
 
 [[package]]
 name = "bao_crypto"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "bun_boringssl_sys",
  "hex 0.4.3",
@@ -2611,7 +2611,7 @@ dependencies = [
 
 [[package]]
 name = "bao_ipc"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "crossbeam-channel",
 ]
@@ -2627,7 +2627,7 @@ dependencies = [
 
 [[package]]
 name = "bao_native_stubs"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "bao_uloop",
  "bun_boringssl_sys",
@@ -2674,7 +2674,7 @@ dependencies = [
 
 [[package]]
 name = "bao_workflow_host"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bao-mozjs",
  "bao-mozjs-sys",
@@ -3024,7 +3024,7 @@ dependencies = [
 
 [[package]]
 name = "bun_boringssl"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "bun_alloc",
  "bun_boringssl_sys",
@@ -3038,7 +3038,7 @@ dependencies = [
 
 [[package]]
 name = "bun_boringssl_sys"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "bun_core",
  "bun_opaque",
@@ -3568,7 +3568,7 @@ dependencies = [
 
 [[package]]
 name = "bun_js_parser"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "bitflags 2.11.1",
  "bstr",
@@ -3675,7 +3675,7 @@ dependencies = [
 
 [[package]]
 name = "bun_lsquic_sys"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "bun_boringssl_sys",
  "cc",
@@ -3893,7 +3893,7 @@ dependencies = [
 
 [[package]]
 name = "bun_runtime"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "bao-mozjs",
  "bao-mozjs-sys",
@@ -4062,7 +4062,7 @@ dependencies = [
 
 [[package]]
 name = "bun_sm"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "bao-mozjs",
  "bao-mozjs-sys",

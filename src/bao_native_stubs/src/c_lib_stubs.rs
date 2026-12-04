@@ -19,7 +19,9 @@
 // `force_c_lib_stubs` 是链接器符号引用面(fn 指针 as usize cast,防 GC),全部
 // 真实符号由编译 C 库(libusockets/lshpack/lsquic/BoringSSL)与 owner crate
 // 提供,无独立可测产品语义。见 .plans/coverage-governance-20261017.md。
-#![coverage(off)]
+// 2026-12-04: gated behind `coverage-governance` (nightly-only attribute;
+// stable consumers must build).
+#![cfg_attr(feature = "coverage-governance", coverage(off))]
 
 // ──────────────────────────────────────────────────────────────
 // lshpack — HPACK header compression for HTTP/2

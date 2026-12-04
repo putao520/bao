@@ -1,6 +1,6 @@
 [package]
 name = "bun_lsquic_sys"
-version = "0.1.12"
+version = "0.1.13"
 description = "Compiled lsquic C library (LiteSpeed QUIC/HTTP3) with lsqpack + lshpack"
 edition = "2021"
 repository.workspace = true
@@ -22,4 +22,4 @@ cc = "1"
 
 [dependencies]
 # lsquic depends on BoringSSL for TLS. lshpack is now compiled inline.
-bun_boringssl_sys = { path = "../boringssl_sys", version = "^0.2.0" }
+bun_boringssl_sys = { path = "../boringssl_sys", version = "^0.3.0" }

@@ -1,6 +1,6 @@
 [package]
 name = "bao-servo-net"
-version = "0.5.43"
+version = "0.5.44"
 publish = true
 autotests = false # Inhibit lookup for tests/*.rs without [[test]] sections
 
@@ -135,7 +135,7 @@ bao_stealth = { path = "../../../../src/bao_stealth", version = "^0.4.0" }
 # Shared per-host DNS cache (Bao fusion: usockets + node:dns + the WS loader
 # resolve through one cache). Low-tier, std-only surface.
 bun_dns = { path = "../../../../src/dns", version = "^0.2.0" }
-bun_boringssl_sys = { path = "../../../../src/boringssl_sys", version = "^0.2.0" }
+bun_boringssl_sys = { path = "../../../../src/boringssl_sys", version = "^0.3.0" }
 # Bao fusion (U2 page-network unification): the page-network fetch driver on
 # bun's HTTPThread (single epoll thread + stealth TLS) — the only path (the
 # hyper escape hatch was removed with BAO_PAGE_NET_BUN).

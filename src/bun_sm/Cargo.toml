@@ -8,7 +8,7 @@ name = "bun_sm"
 # 0.1.18 (2026-09-17): dev-dep bun_runtime floor → ^0.2 (0.2.0 breaking wave).
 # 0.1.1 (2026-08-19): explicit version — breaks workspace inheritance
 # so this patch release ships alone. spawn watch loop-alive + exit double-dispatch root fix.
-version = "0.4.0"
+version = "0.4.1"
 description = "SpiderMonkey-backed API compatibility layer replacing bun_jsc"
 edition.workspace = true
 license.workspace = true
@@ -70,7 +70,7 @@ bun_ast = { path = "../ast", version = "^0.2.0" }
 bun_js_parser = { path = "../js_parser", version = "^0.2.0" }
 bun_spawn = { path = "../spawn", version = "^0.2.0" }
 bun_uws_sys = { path = "../uws_sys", version = "^0.2.0" }
-bun_boringssl_sys = { path = "../boringssl_sys", version = "^0.2.0" }
+bun_boringssl_sys = { path = "../boringssl_sys", version = "^0.3.0" }
 # __bun_regex_* seam mirror (same engine version as the owner's bodies).
 regex = "1"
 # Owns __bun_resolver_init_package_manager (real package-manager init — not

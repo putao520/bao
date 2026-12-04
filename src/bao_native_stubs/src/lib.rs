@@ -36,8 +36,14 @@
 // 不排除)。见 .plans/coverage-governance-20261017.md。
 // nightly-2026-07-20 上 `#[coverage]` 属性仍未稳(feature coverage_attribute,
 // rust issue #84605)——crate 根 feature 门,C10 排除注解面唯一启用点。
-#![feature(coverage_attribute)]
-#![coverage(off)]
+// 2026-12-04: gated behind the `coverage-governance` feature so the published
+// crate compiles on stable Rust (the attribute is nightly-only); coverage
+// runs enable it explicitly.
+#![cfg_attr(
+    feature = "coverage-governance",
+    feature(coverage_attribute),
+    coverage(off)
+)]
 
 #![allow(clippy::missing_safety_doc)]
 #![allow(clippy::not_unsafe_ptr_arg_deref)]

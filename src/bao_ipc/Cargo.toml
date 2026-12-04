@@ -1,6 +1,6 @@
 [package]
 name = "bao_ipc"
-version = "0.1.0"
+version = "0.1.1"
 edition.workspace = true
 description = "Unified MPMC message substrate for the Bao runtime"
 license.workspace = true
