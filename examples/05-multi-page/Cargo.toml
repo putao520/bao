@@ -21,6 +21,7 @@ bao-core = { path = "../../src/bao" }
 # package). The examples resolve it transitively via bao-core.
 [patch.crates-io]
 freetype = { path = "../../vendor/freetype-wrapper" }
-# dependabot GHSA-8wcq-xq25-7fhm: vendored webdriver fork (vestigial cookie dep
-# removed; see root Cargo.toml BAO PATCH note). Keep in sync with the root patch.
-webdriver = { path = "../../vendor/webdriver" }
+# BAO PATCH (2026-12-05, REQ-ARCH-004 fork-autonomy): the mirrored `webdriver`
+# patch entry is retired — the webdriver fork is rename-published as
+# `bao-webdriver` and resolved through the bao-core path chain (a [patch] cannot
+# rename a package; see root Cargo.toml note).

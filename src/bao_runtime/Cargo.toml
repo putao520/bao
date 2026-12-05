@@ -14,7 +14,9 @@ name = "bun_runtime"
 # so this patch release ships alone. runtime fix batch: atob/btoa binary fidelity, async_hooks promise identity, spawn watch, SC bridge + WHATWG URL parity, premature loop exit fetch teardown.
 # 0.1.2 (2026-08-19): stable-channel fix — http_client body handoff via
 # bun_core::vec::chan_vec_to_std (Bytes::From needs the std Vec).
-version = "0.6.2"
+# 0.6.3 (2026-12-05): rusqlite 0.38 -> 0.43 (libsqlite3-sys 0.36 -> 0.40;
+# RUSTSEC-2026-0459 root cure, bundled SQLite >= 3.54).
+version = "0.6.3"
 description = "Bao runtime integration — JS engine + Bun API + event loop"
 edition.workspace = true
 license.workspace = true
@@ -40,7 +42,7 @@ rustix.workspace = true
 # Node 语义四面(persistent 存活/文件级父目录订阅+basename 过滤/watchFile stat-poll/
 # EventKind→Node 名翻译)保留在 node_fs.rs。
 notify = { workspace = true }
-rusqlite = { version = "0.38", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 libffi = "5"
 serde_json = "1"
 dashmap.workspace = true

@@ -9,9 +9,20 @@
 # will likely look very different (and much more reasonable).
 # See Cargo.toml.orig for the original contents.
 
+# BAO PATCH (2026-12-05): fork-renamed for crates.io publication (upstream owns
+# the `webdriver` package name; a [patch.crates-io] replacement cannot rename a
+# package, cf. the W0b note / REQ-ARCH-004 fork-autonomy precedent). Source =
+# pristine crates.io 0.54.0 with the dead `cookie` dependency removed
+# (GHSA-8wcq-xq25-7fhm, see [dependencies.cookie] note below). [lib] name stays
+# `webdriver` so consumers' `use webdriver::` paths are unchanged; the published
+# package name is `bao-webdriver` (version 0.54.0, first publish). Bao consumers
+# wire it as
+#   webdriver = {package = "bao-webdriver", path = ..., version = ">=0.54.0, <0.55.0"}
+# Upstream sync replay: re-check whether a later webdriver release still
+# declares cookie; only re-add if the source actually gains `cookie::` usage.
 [package]
 edition = "2024"
-name = "webdriver"
+name = "bao-webdriver"
 version = "0.54.0"
 authors = ["Mozilla"]
 build = false

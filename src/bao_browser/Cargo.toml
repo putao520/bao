@@ -14,7 +14,7 @@ name = "bao-browser"
 # 0.1.21 (2026-09-17): bun_runtime floor → ^0.2 via workspace dep (0.2.0
 # breaking wave); same-wave sibling bumps beneath (bun_core/bao_engine/
 # bao_stealth/bao_cdp_client).
-version = "0.5.2"
+version = "0.5.3"
 edition = "2021"
 description.workspace = true
 license.workspace = true
@@ -102,7 +102,7 @@ media-gstreamer = ["servo/media-gstreamer"]
 servo = { path = "../../vendor/servo/components/servo", package = "bao-servo", version = ">=0.5.25, <0.6.0", default-features = false, features = ["baked-in-resources", "webgl", "webcrypto", "gamepad", "bluetooth", "webcodecs"] }
 # WebDriver embedder host (feature "webdriver"): the upstream component that
 # owns the whole WebDriver HTTP protocol — bao only pumps the embedder channel.
-webdriver_server = { package = "bao-servo-webdriver-server", path = "../../vendor/servo/components/webdriver_server", version = ">=0.5.19, <0.6.0", optional = true }
+webdriver_server = { package = "bao-servo-webdriver-server", path = "../../vendor/servo/components/webdriver_server", version = ">=0.5.22, <0.6.0", optional = true }
 # REQ-ARCH-3 (F2a): the webdriver_server embedder interface channel types
 # (Sender<()> for input events / screenshots and the host receiver) are now
 # spelled through `bao_ipc`'s transparent re-export — `bao_ipc::Sender` IS
@@ -200,7 +200,7 @@ bun_boringssl_sys.workspace = true
 bun_uws.workspace = true
 # page_net_bun_fingerprint_e2e_tests: drives servo-net's bun_bridge flag /
 # request counter from the e2e harness (same path dep servo uses — unified).
-servo-net = { path = "../../vendor/servo/components/net", package = "bao-servo-net", version = ">=0.5.35, <0.6.0" }
+servo-net = { path = "../../vendor/servo/components/net", package = "bao-servo-net", version = ">=0.5.46, <0.6.0" }
 # h2_fetch_node_stack_e2e_tests: bun_url::URL + bun_threading Batch for the
 # AsyncHTTP harness (the exact wire path window.fetch drives —
 # fetch_async::start).

@@ -1,6 +1,6 @@
 [package]
 name = "bao-servo-net"
-version = "0.5.45"
+version = "0.5.46"
 publish = true
 autotests = false # Inhibit lookup for tests/*.rs without [[test]] sections
 
@@ -103,7 +103,7 @@ sha2 = {version = "0.11"}
 # certificate-override bookkeeping + CA parsing.
 rustls = {version = "0.23", default-features = false, features = ["logging", "std", "tls12"]}
 rustls-pki-types = {version = "1.14"}
-rusqlite = {version = "0.38", features = ["bundled"]}
+rusqlite = {version = "0.43", features = ["bundled"]}
 serde = {version = "1.0.228"}
 servo-base = {package = "bao-servo-base", path = "../shared/base", version = ">=0.5.17, <0.6.0"}
 servo-config = {package = "bao-servo-config", path = "../config", version = ">=0.5.12, <0.6.0"}
@@ -112,7 +112,7 @@ servo-tracing = {package = "bao-servo-tracing", path = "../servo_tracing", versi
 servo-url = {package = "bao-servo-url", path = "../url", version = ">=0.5.9, <0.6.0"}
 servo_arc = {version = "=0.5.0", package = "bao-servo-arc", path = "../../../servo_arc", features = ["servo"]}
 sea-query = {version = "1.0.1", default-features = false, features = ["backend-sqlite", "derive"]}
-sea-query-rusqlite = {version = "0.8.0"}
+sea-query-rusqlite = {package = "bao-sea-query-rusqlite", path = "../../../sea-query-rusqlite", version = ">=0.8.0, <0.9.0"}
 smallvec = {version = "1.15", features = ["serde", "union"]}
 tempfile = {version = "3"}
 time = {package = "time", version = "0.3", features = ["large-dates", "local-offset", "serde"]}
