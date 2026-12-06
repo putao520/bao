@@ -3680,7 +3680,7 @@ dependencies = [
 
 [[package]]
 name = "bun_libuv_sys"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bun_core",
  "bun_windows_sys",
@@ -4316,7 +4316,7 @@ dependencies = [
 
 [[package]]
 name = "bun_uws_sys"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "bitflags 2.11.1",
  "bstr",
