@@ -17,6 +17,13 @@ type KeyBox = bun_alloc::core_alloc::AllocBox<[u8], bun_alloc::core_alloc::Globa
 
 use bun_collections::{ArrayHashMap, StringArrayHashMap};
 use bun_core::{MutableString, slice_to_nul, strings};
+// issue #63: the windows arm below passes an empty Vec into
+// `to_utf8_list_with_type`, whose parameter is `ChanVec<u8>` — std Vec on
+// nightly, the allocator_api2 mirror on stable. A plain `Vec::new()` infers
+// the std type and E0308s every stable registry consumer; `ChanVec::new()`
+// is type-correct in both modes (the parameter drives alias resolution).
+#[cfg(windows)]
+use bun_core::vec::ChanVec;
 use bun_core::{Output, ZStr, slice_as_bytes};
 #[cfg(unix)]
 use bun_paths::PathBuffer;
@@ -1765,7 +1772,7 @@ impl Archiver {
                             #[cfg(windows)]
                             {
                                 let result = strings::to_utf8_list_with_type(
-                                    Vec::new(),
+                                    ChanVec::new(),
                                     pathname_z.as_slice(),
                                 )?;
                                 // onFirstDirectoryName copies the contents of pathname to another buffer, safe to free

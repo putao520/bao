@@ -1,7 +1,10 @@
 [package]
 name = "bun_libarchive"
+# 0.2.2 (2026-12-06, issue #63): windows arm passes ChanVec::new() (not std
+# Vec::new()) to to_utf8_list_with_type — stable-toolchain registry consumers
+# previously failed E0308 (ChanVec = allocator_api2 Vec on stable).
 # 0.1.1 (2026-08-19): ChanVec/VecExt sweep
-version = "0.2.1"
+version = "0.2.2"
 edition.workspace = true
 description.workspace = true
 license.workspace = true

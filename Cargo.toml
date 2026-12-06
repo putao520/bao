@@ -179,7 +179,7 @@ bun_http = { path = "src/http", version = "0.2.7" }
 bun_install = { path = "src/install", version = "0.2.3" }
 bun_parsers = { path = "src/parsers", version = "0.2.1" }
 bun_io = { path = "src/io", version = "0.2.3" }
-bun_libarchive = { path = "src/libarchive", version = "0.2.1" }
+bun_libarchive = { path = "src/libarchive", version = "0.2.2" }
 bun_md = { path = "src/md", version = "0.2.1" }
 bun_paths = { path = "src/paths", version = "0.2.1" }
 bun_resolver = { path = "src/resolver", version = "0.2.3" }
