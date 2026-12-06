@@ -138,6 +138,14 @@ fn main() {
     // Emits cargo:rustc-link-lib=static=uv + the search path — this is the
     // link-time uv_* supply bun_uws_sys's windows arm consumes.
     build.compile("uv");
+
+    // BAO PATCH (issue #62, 2026-12-06): links metadata — publish the
+    // vendored <uv.h> include dir to dependents as DEP_UV_INCLUDE (links = "uv"
+    // in Cargo.toml keys the env var). bun_uws_sys's windows arm consumes this
+    // instead of a workspace-relative sibling path, so registry consumers (no
+    // ../libuv_sys sibling) resolve the same header tree by construction.
+    // Non-windows is a no-op return above, so no include is emitted there.
+    println!("cargo:include={}", libuv_dir.join("include").display());
 }
 
 // Upstream's cflags are clang-cl literals ("/clang:-fno-strict-aliasing"

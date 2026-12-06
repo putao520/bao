@@ -26,7 +26,7 @@ bun_boringssl.workspace = true
 bun_boringssl_sys.workspace = true
 bun_core.workspace = true
 # sibling 精确下限(用户裁决 2026-09-02):QueuedInput re-export 消费 bun_uws_sys 0.1.12
-bun_uws_sys = { path = "../uws_sys", version = "^0.2.0" }
+bun_uws_sys = { path = "../uws_sys", version = "^0.2.6" }
 bun_ptr.workspace = true
 bun_jsc_macros.workspace = true
 # REQ-CDP-UWS-001: bun_uws now owns the RFC 6455 codec + handshake + masking

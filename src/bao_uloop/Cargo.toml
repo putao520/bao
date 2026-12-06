@@ -11,7 +11,7 @@ license = "MIT"
 # network stack. `bun_uws_sys` provides the #[repr(C)] PosixLoop / InternalLoopData
 # mirror we allocate; `libc` provides raw epoll/eventfd syscalls.
 [dependencies]
-bun_uws_sys = { path = "../uws_sys", version = "^0.2.0" }
+bun_uws_sys = { path = "../uws_sys", version = "^0.2.6" }
 bun_sys = { path = "../sys", version = "^0.2.0" }
 # Shared per-host DNS cache consumed by the Bun__addrinfo_* seam below.
 # bun_dns is lower-tier than bao_uloop's loop core (no uws/loop deps), so

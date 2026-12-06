@@ -1,5 +1,8 @@
 [package]
 name = "bun_uws_sys"
+# 0.2.6 (2026-12-06, issue #62): windows libuv include face resolves via
+# DEP_UV_INCLUDE links metadata from bun_libuv_sys 0.2.2 — registry
+# consumers no longer panic on the workspace-relative ../libuv_sys probe.
 # 0.2.4 (2026-11-14, issue #59 consumer-build closure): the C face no longer
 # requires any undeclared system header on clean images — the dead
 # <mimalloc.h> include is removed from epoll_kqueue.c (the mi_on_thread_idle*
@@ -8,7 +11,7 @@ name = "bun_uws_sys"
 # explicit `typename` on dependent-type callback params (a form clang 15+
 # only; clang 14 — rust:1-bookworm / MW desktop image — rejected all 9
 # sites). Clean rust:1-bookworm consumer probe: cargo check RC=0.
-version = "0.2.5"
+version = "0.2.6"
 edition.workspace = true
 description.workspace = true
 license.workspace = true

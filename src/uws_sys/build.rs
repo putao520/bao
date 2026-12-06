@@ -101,26 +101,37 @@ fn main() {
     // windows: <uv.h> include face consumed by eventing/libuv.c (C build) and
     // by libuwsockets.cpp via internal/internal.h → internal/eventing/libuv.h
     // (C++ build). See the platform-matrix note above for provenance.
-    // Windows <uv.h> face: the real headers of the vendored libuv supply
-    // (../libuv_sys/vendor/libuv — the same tree bun_libuv_sys's build script
-    // compiles, so the header face and the uv_* objects cannot skew). The old
-    // condensed 1.51.0 mirror under csrc/bun-usockets/src/deps/libuv/include
-    // is no longer consumed (kept on disk for the FFI-face contract to retire).
-    // The path resolves inside the workspace; fail loudly when absent rather
-    // than guessing — exporting it via links metadata from bun_libuv_sys is
-    // the standalone-published-crate form and rides the publish wave.
-    let libuv_include = crate_dir
-        .join("..")
-        .join("libuv_sys")
-        .join("vendor")
-        .join("libuv")
-        .join("include");
+    // Windows <uv.h> face: the real headers of the vendored libuv supply —
+    // resolved via links metadata (issue #62): bun_libuv_sys (links = "uv")
+    // emits `cargo:include=`, which cargo surfaces here as DEP_UV_INCLUDE.
+    // This is the same tree bun_libuv_sys's build script compiles, so the
+    // header face and the uv_* objects cannot skew, and it resolves in both
+    // the workspace form and the crates.io registry form (no sibling-directory
+    // assumption). bun_libuv_sys is a target.'cfg(windows)'.dependencies
+    // member, so the build order guarantees the metadata exists; fail loudly
+    // if it does not (structural misconfiguration, never a runtime fallback).
     let is_windows = target_os == "windows";
+    let libuv_include = if is_windows {
+        match env::var("DEP_UV_INCLUDE") {
+            Ok(dir) => PathBuf::from(dir),
+            Err(_) => panic!(
+                "bun_uws_sys windows arm: DEP_UV_INCLUDE is not set — the \
+                 bun_libuv_sys (links = \"uv\") build script must run first and \
+                 emit cargo:include for its vendored libuv header tree \
+                 (issue #62: registry builds must not probe workspace-relative \
+                 ../libuv_sys paths)"
+            ),
+        }
+    } else {
+        // Unused on non-windows (the LIBUS_USE_EPOLL/KQUEUE arms never
+        // include <uv.h>); a placeholder keeps the downstream borrows valid.
+        crate_dir.join("nonexistent-libuv-placeholder")
+    };
     if is_windows && !libuv_include.join("uv.h").exists() {
         panic!(
-            "bun_uws_sys windows arm: libuv include face not found at {} — \
-             build within the bao workspace (the face is vendored in \
-             src/libuv_sys/vendor/libuv)",
+            "bun_uws_sys windows arm: DEP_UV_INCLUDE={} does not contain \
+             uv.h — the bun_libuv_sys vendored libuv tree is corrupt or the \
+             metadata points elsewhere",
             libuv_include.display()
         );
     }

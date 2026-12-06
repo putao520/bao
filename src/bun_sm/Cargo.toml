@@ -69,7 +69,7 @@ bun_runtime = { path = "../bao_runtime", version = "^0.6" }
 bun_ast = { path = "../ast", version = "^0.2.0" }
 bun_js_parser = { path = "../js_parser", version = "^0.2.0" }
 bun_spawn = { path = "../spawn", version = "^0.2.0" }
-bun_uws_sys = { path = "../uws_sys", version = "^0.2.0" }
+bun_uws_sys = { path = "../uws_sys", version = "^0.2.6" }
 bun_boringssl_sys = { path = "../boringssl_sys", version = "^0.3.0" }
 # __bun_regex_* seam mirror (same engine version as the owner's bodies).
 regex = "1"

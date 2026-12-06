@@ -10,7 +10,7 @@ license.workspace = true
 [dependencies]
 bun_boringssl = { path = "../boringssl", version = "^0.2.0" }
 bun_boringssl_sys = { path = "../boringssl_sys", version = "^0.3.0" }
-bun_uws_sys = { path = "../uws_sys", version = "^0.2.0" }
+bun_uws_sys = { path = "../uws_sys", version = "^0.2.6" }
 bun_core = { path = "../bun_core", version = "0.2.0" }
 bao_crypto = { path = "../bao_crypto", version = "0.1.0" }
 libc = "0.2"

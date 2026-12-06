@@ -1,6 +1,11 @@
 [package]
 name = "bun_libuv_sys"
-version = "0.2.1"
+# 0.2.2 (2026-12-06, issue #62): build.rs windows arm emits
+# `cargo:include=<vendor/libuv/include>` via links="uv" metadata, so
+# bun_uws_sys resolves DEP_UV_INCLUDE in both workspace and registry forms
+# (workspace-relative sibling path probing previously panicked for crates.io
+# consumers).
+version = "0.2.2"
 edition.workspace = true
 description.workspace = true
 license.workspace = true

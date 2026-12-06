@@ -242,11 +242,11 @@ bun_boringssl = { path = "src/boringssl", version = "0.2.4" }
 bun_boringssl_sys = { path = "src/boringssl_sys", version = "0.3.0" }
 bun_lsquic_sys = { path = "src/lsquic_sys", version = "0.1.13" }
 bun_cares_sys = { path = "src/cares_sys", version = "0.2.1" }
-bun_libuv_sys = { path = "src/libuv_sys", version = "0.2.1" }
+bun_libuv_sys = { path = "src/libuv_sys", version = "0.2.2" }
 bun_simdutf_sys = { path = "src/simdutf_sys", version = "0.1.0" }
 bun_spawn_sys = { path = "src/spawn_sys", version = "0.2.0" }
 bun_tcc_sys = { path = "src/tcc_sys", version = "0.1.0" }
-bun_uws_sys = { path = "src/uws_sys", version = "0.2.5" }
+bun_uws_sys = { path = "src/uws_sys", version = "0.2.6" }
 
 # @trace REQ-ENG-BUILDGOV-001 (P0+P1; size audit .plans/audits-20261017/
 # size-audit-report.md, 2026-10-17): release is the DISTRIBUTION form.
