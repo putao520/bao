@@ -132,13 +132,15 @@ mod host {
     // (`bin::Linker::create_windows_shim`), so on non-Windows hosts there is no
     // artifact to embed and the data is never read.
     //
-    // BAO DELTA (win-cross, #18): the artifact slot lives one directory below
-    // this file (`windows-shim/bun_shim_impl.exe` — where the shim build step
-    // copies the PE and this crate's build.rs provisions the 0-byte
-    // placeholder); this file sits in `src/install/`, so the include path
-    // carries the `windows-shim/` prefix.
+    // BAO DELTA (win-cross #18 / issue #64): the artifact slot is resolved by
+    // build.rs into OUT_DIR as `bun_shim_impl.exe` — copied from
+    // `windows-shim/bun_shim_impl.exe` when the build system produced the real
+    // PE, otherwise a 0-byte placeholder. The include path must not assume the
+    // source-tree `windows-shim/` dir exists: registry packages carry no such
+    // directory at all (nested crate dirs are hard-excluded from cargo packages).
     #[cfg(windows)]
-    pub const EMBEDDED_EXECUTABLE_DATA: &[u8] = include_bytes!("windows-shim/bun_shim_impl.exe");
+    pub const EMBEDDED_EXECUTABLE_DATA: &[u8] =
+        include_bytes!(concat!(env!("OUT_DIR"), "/bun_shim_impl.exe"));
     #[cfg(not(windows))]
     pub const EMBEDDED_EXECUTABLE_DATA: &[u8] = &[];
 

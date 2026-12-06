@@ -241,6 +241,16 @@ StyleThread 栈 16MiB(bao 裁决 2026-10-15,原 8MiB 上游 parity):bao 不走�
 
 **链走手法(P4)**:①同号漂移的 publish verify 失败即指向下一环;②自指/环 dev-dep 死锁=临时摘边两相法(发后还原,--allow-dirty);③"符号不存在"(GetJobQueue/safe_to_jsval 类)= registry 组件版本旧而非树缺陷;④发布前删 sparse-index .cache 条目强制重取。
 
+### registry 消费形态构建纪律(2026-12-06,issue #64/#65/#66 同族根治)
+
+**发布即构建契约**:registry 包的构建面必须只依赖包内工件与目标环境,禁依赖 source-tree/workspace 上下文。三条硬规则(每条均为 consumer-only 缺陷的实证):
+
+1. **嵌套 crate 目录不进包**——cargo 打包硬排除任何含自身 Cargo.toml 的子目录(实证:bun_install-0.2.3.crate 无 `windows-shim/` 条目)。需随包编译的源文件必须 PUBLISH-COPY 到包根(先例 `bin_linking_shim_included.rs` / `bun_shim_impl_included.rs`),`#[path]`/`include_bytes!` 指包根副本;**新副本必须 `git add`**(cargo package 只收 git 跟踪文件,untracked=静默丢件——issue #64 的第二层病根)。
+2. **build.rs 禁写包源树**——registry 缓存目录只读(cargo vendor/只读 CARGO_HOME 布局)。产物写 `$OUT_DIR`,`include_bytes!(concat!(env!("OUT_DIR"), ...))` 消费;源树工件存在则复制 + `rerun-if-changed` 跟踪,缺失则 0-byte 占位(运行期 assert 非空防静默出货)。
+3. **通道/构建旗标必须探针化**——nightly-only `#![feature]` 一律 `cfg_attr(bao_nightly, …)` + build.rs 版本串探针(探针失败=panic,禁默认 stable——bun_runtime 0.6.4 起 build.rs 落地);第三方 build 脚本(cbindgen 等)派生的 `cargo metadata` host probe 会继承目标构建 RUSTFLAGS(cargo-xwin `-C linker-flavor=lld-link` → "linker flavor incompatible"),调用前 `remove_var("RUSTFLAGS")` + `remove_var("CARGO_ENCODED_RUSTFLAGS")`(issue #66,5 glue build.rs 已落地)。
+
+**验收面 = 发布态三通道各跑一次**:registry Windows cross(含目录缺失形态)、stable channel(单文件 rustc 探针或 scratch consumer)、Linux cross-xwin(毒化 RUSTFLAGS);workspace 内自构建不构成 release 证据。
+
 ### 测试运行纪律(集成测试已收敛为单 harness suite)
 
 7 个重引擎 crate(`bao_runtime` / `bao_browser` / `bao_stealth` / `cdp-server` / `bao_engine` / `bao_cdp` / `bao_cdp_client`)的集成测试已结构性收敛:原 `tests/` 顶层每个 `.rs` 都是独立 auto-discovered target(每个全引擎链接,332 个测试二进制、267 个 ≥500M、合计 225G),现全部并入各自 `tests/suite/` 单 harness target(`tests/suite/main.rs` 为聚合根,子目录不被 auto-discover)。**运行时隔离由 cargo-nextest 保证**——每个 `#[test]` 独立进程运行,合并二进制不改变测试隔离语义(这是本结构的成立前提)。
@@ -276,7 +286,7 @@ StyleThread 栈 16MiB(bao 裁决 2026-10-15,原 8MiB 上游 parity):bao 不走�
 
 如果 SIGSEGV 复现,第一步 `nm libmozjs_sys-*.rlib | grep MutexImplD1` 查 rlib 是否包含旧代码。
 
-#### mozjs fork BAO patch 清单(9 项,SM153 形态全部在位——2026-09-21 前移波 em1 系列重锚+实构建/smoke 实证;第 6 项 2026-09-10 增;第 7 项 2026-09-21 增;第 8 项 2026-10-03 增;第 9 项 2026-10-19 增(U7);第 4 项同日 SM153 重锚)
+#### mozjs fork BAO patch 清单(10 项,SM153 形态全部在位——2026-09-21 前移波 em1 系列重锚+实构建/smoke 实证;第 6 项 2026-09-10 增;第 7 项 2026-09-21 增;第 8 项 2026-10-03 增;第 9 项 2026-10-19 增(U7);第 10 项 2026-12-06 增(issue #66);第 4 项同日 SM153 重锚)
 
 上游同步 mozjs 时必须逐项重放(参照 git 历史 `git show <old>:vendor/mozjs/...`):
 
@@ -291,6 +301,7 @@ StyleThread 栈 16MiB(bao 裁决 2026-10-15,原 8MiB 上游 parity):bao 不走�
 | 7 | EncodeStencil XDR 绑定 + TranscodeBuffer shim(REQ-ENG-012,#26 stage1,2026-09-21) | `mozjs-sys/build.rs`(blacklist 移除 `JS::EncodeStencil`)+ `mozjs-sys/src/jsglue.cpp`(Create/Destroy/Begin/Length 四 shim)+ `mozjs/src/jsapi2_wrappers.in.rs`(`wrappers2::EncodeStencil`,镜像 DecodeStencil)+ `mozjs/src/glue2_wrappers.in.rs`(4 wrap;零参 CreateTranscodeBuffer 手写——wrap! 宏零参不可用)+ smoke `mozjs/tests/stencil_xdr.rs` | XDR persistent cache encode 半边:上游 blacklist 动机=`TranscodeBuffer&`(mozilla::Vector<uint8_t>)bindgen 降级为 `u8` 无构造面;bindgen 保留真 C++ link_name 故 ABI 正确,buffer 经 jsglue shim 以 opaque 句柄持有(同 SetBuildId 先例)。**EMBEDDER CONTRACT:encode 前必须 `JS::SetProcessBuildIdOp` 装 op,否则 VersionCheck→GetScriptTranscodingBuildId 空函数指针 SIGSEGV(StencilXdr.cpp:1373;上游 issue 候选)**;上游同步 5 文件逐个重放 |
 | 8 | BAO_SM_CHUNK_POOL_MAX 空 chunk 池上限(env 门控,默认关)(B2/W5 归因,2026-10-03) | `src-js/mozjs/js/src/gc/BaoChunkPoolCap.h`(新,env 读一次)+ `Allocator.cpp`(recycleChunk 挂点)+ `Heap.cpp`(clearCurrentChunk 挂点) | soak W5/W31 chunk 驻留归因结论:驻留字节 98%=空 chunk 池(202 MiB=199 池+3 附着);chunk unmap 只存在于 decommit pass,Normal GC 在 high-frequency 模式(距上次 GC<1s)恒跳过(`shouldDecommit` GC.cpp:2280)→ churn 下 freed chunk 全滞池。**默认 0/未设=上游语义零行为变化(env off 字节级验证:N=100/300/600 shrink 三档与 patch 前一致)**;N>0=池钉 N chunk,超限空 chunk 立即 COUNT_DESTROY_CHUNK+UnmapPages(镜像 `prepareToFreeChunk`——该函数 GC.cpp inline 无出线符号,跨 TU 不可链,两侧同步注释)。Phase C 实测:normal env-off 202 MiB → cap=8 11 MiB → cap=1 4 MiB。**启用形态已裁(2026-10-04)=A:保持上游语义(env 门控默认关,零行为漂移)**;soak 判定走线性驻留趋势,池驻留作已登记已知源;cap 机制保留为诊断/应急工具(env 显式设值即生效) |
 | 9 | JS_IsProxy 精确 proxy 槽探针(REQ-ENG-007,U7 函数 proxy 漏检根治,2026-10-19) | `vendor/mozjs/src-js/mozjs/js/src/jsapi.h`(`JS_IsProxy` extern JS_PUBLIC_API 声明,**全局作用域**——紧接 JS_NewEmulatesUndefinedFunction 先例;namespace JS 内声明 bindgen 出 JS:: 前缀 mangled link_name 链接失败,link-name trap 注释在位)+ `jsapi.cpp`(薄包装 `return obj && js::IsProxy(obj)`;js::IsProxy=js/public/Proxy.h:403 公开 inline,jsapi.cpp:62 已 include js/Proxy.h 零新 include)+ `vendor/mozjs/mozjs/src/jsapi2_wrappers.in.rs`(`wrap!(jsapi: pub fn JS_IsProxy)` bindgen 自动从 jsapi.h 生成 extern 非黑名单;不走 jsglue.cpp shim——同先例形态实证修正)+ `vendor/mozjs/mozjs-sys/etc/patches/bao-0003-jsisproxy.patch`(上游同步重放锚,镜像 bao-0002 形态) | util.types.isProxy function proxy 漏检根治(原 JS 结构化克隆启发式 `typeof!=='object'` 第一行拒绝 function proxy=反指纹探测向量);改 Rust 原生函数经 JS_IsProxy 精确探针,function proxy + object proxy 双真,与 node v24 oracle 100% parity(bao 侧真二进制冒烟:functionProxy=true/objectProxy=true/plainObj=false);上游同步重放要点:3 文件 + bao-0003 patch;grep 锚=`JS_IsProxy` |
+| 10 | cbindgen 子进程 env 隔离(issue #66,2026-12-06) | `vendor/mozjs/mozjs-extracted-crates/{collator_glue,properties_glue,normalizer_glue,unicode_bidi_ffi,locale_glue}/build.rs`(5 文件) | `cbindgen::generate(".")`(parse_deps=true)内部 `cargo metadata` 的 rustc **host 目标 probe** 继承目标构建 RUSTFLAGS(cargo-xwin `-C linker-flavor=lld-link` + `-Lnative`),报 "linker flavor `lld-link` is incompatible with the current target" → cbindgen panic,从 Linux cross 构建任何含 intl 的 bao 消费者必炸。修复=`generate` 前 `std::env::remove_var("RUSTFLAGS")` + `remove_var("CARGO_ENCODED_RUSTFLAGS")`(metadata 只需解析数据,不需链接旗标)。**版本级联纪律**:glue 升版(collator/properties/normalizer 153.3.2,unicode-bidi/locale 153.3.1)→ mozjs-sys 精确 pins 抬升(153.3.0-7)→ bao-mozjs pin 抬升(0.24.7)→ 三件依次 republish;下游需 `cargo update -p bao-mozjs -p bao-mozjs-sys` 抬锁。grep 锚=`remove_var("RUSTFLAGS")` |
 
 **编译宇宙归一(2026-09-21,用户裁决"不允许一直存在 2 个")**:vendor/mozjs workspace 根三件套(`Cargo.toml`/`Cargo.lock`/`rust-toolchain.toml`)已删除,5 crate(mozjs-sys/mozjs/src-js/src-intl/src-python)以成员身份并入主 workspace(主根 members 显式列出 + exclude 移除 `vendor/mozjs`;mozjs-sys/mozjs 两 manifest 的 `*.workspace = true` 已内联为与原 vendor 根同值字面量)。单一 lockfile、单一工具链钉(主根 nightly-2026-07-20)、单一 SM 构建面;**SM153 等后续版本导入禁止复活 vendor workspace 根**——新版本 crate 直接以成员路径进主根 members。26G 双宇宙事故废料 vendor/mozjs/target/ 一并清除。
 

@@ -3,7 +3,12 @@ name = "bun_install"
 # 0.1.2 (2026-08-19): stable-channel fixes — WorkspaceMap dual-mode keys,
 # adopt_std_box key write, folder_resolver std-Vec read + adopt; +build.rs
 # channel probe (facade types need the bao_nightly cfg).
-version = "0.2.3"
+# 0.2.4 (2026-12-06): Windows registry-package fix (issue #64) — bun_shim_impl.rs
+# ships as an in-package PUBLISH-COPY (bun_shim_impl_included.rs; nested
+# windows-shim dir is hard-excluded from cargo packages) and build.rs stages the
+# shim PE into OUT_DIR instead of writing into the (read-only, dir-absent) registry
+# source tree.
+version = "0.2.4"
 edition.workspace = true
 description.workspace = true
 license.workspace = true

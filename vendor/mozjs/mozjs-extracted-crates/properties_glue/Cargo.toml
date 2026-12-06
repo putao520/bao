@@ -4,7 +4,9 @@ description = "copy of properties_glue for mozjs-sys"
 links = "properties_glue"
 repository = "https://github.com/servo/mozjs"
 name = "bao-mozjs-properties-glue"
-version = "153.3.1"
+# 153.3.2 (2026-12-06): cbindgen child env isolation (issue #66) — host rustc
+# probe no longer inherits target-build RUSTFLAGS (cargo-xwin lld-link poison).
+version = "153.3.2"
 edition = "2021"
 rust-version.workspace = true
 

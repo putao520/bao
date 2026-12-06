@@ -3,7 +3,9 @@ description = "copy of unicode-bidi-ffi for mozjs-sys"
 links = "unicode-bidi-ffi"
 repository = "https://github.com/servo/mozjs"
 name = "bao-mozjs-unicode-bidi-ffi"
-version = "153.3.0"
+# 153.3.1 (2026-12-06): cbindgen child env isolation (issue #66) — host rustc
+# probe no longer inherits target-build RUSTFLAGS (cargo-xwin lld-link poison).
+version = "153.3.1"
 license = "MPL-2.0"
 authors = ["Jonathan Kew <jkew@mozilla.com>"]
 edition = "2021"

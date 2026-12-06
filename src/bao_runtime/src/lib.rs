@@ -3,9 +3,14 @@
 #![allow(unused_imports)]
 // C10 coverage-governance 分母排除注解面的工具链启用点(nightly-2026-07-20 上
 // `#[coverage]` 属性仍未稳,feature coverage_attribute,rust issue #84605):
-// 供 `src/webcore_faces.rs` 的 `#![coverage(off)]`(FFI link-time face 分母
+// 供 `src/webcore_faces.rs` 的 `#[coverage(off)]`(FFI link-time face 分母
 // 排除,2026-10-17 核算)使用,零语义影响。见 .plans/coverage-governance-20261017.md。
-#![feature(coverage_attribute)]
+// 双模门控(issue #65):裸 `#![feature]` 在 stable channel 触发 E0554,registry
+// 消费方的 stable 构建(Linux/Windows 双腿)被整体阻断;`bao_nightly` 由
+// build.rs 的编译器通道探针发射(bun_core/bun_alloc/bun_install 同款),stable
+// 下该属性整体缺席(无覆盖率插桩时本就不需要)。webcore_faces.rs 的同族
+// `coverage(off)` 内层属性同样 cfg_attr 门控。
+#![cfg_attr(bao_nightly, feature(coverage_attribute))]
 // @trace REQ-PURE-010: bao_runtime (Rust) replaces deleted bun_runtime (Zig) — zero Zig deps, zero JSC refs
 // @trace REQ-IMPL-001: Phase 1 SpiderMonkey engine replacement (completed)
 // @trace REQ-IMPL-002: Phase 2 servo engine integration + rendering (completed)

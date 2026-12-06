@@ -176,7 +176,7 @@ bun_css = { path = "src/css", version = "0.2.3" }
 bun_errno = { path = "src/errno", version = "0.2.1" }
 bun_glob = { path = "src/glob", version = "0.2.2" }
 bun_http = { path = "src/http", version = "0.2.7" }
-bun_install = { path = "src/install", version = "0.2.3" }
+bun_install = { path = "src/install", version = "0.2.4" }
 bun_parsers = { path = "src/parsers", version = "0.2.1" }
 bun_io = { path = "src/io", version = "0.2.3" }
 bun_libarchive = { path = "src/libarchive", version = "0.2.2" }

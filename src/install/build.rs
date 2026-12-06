@@ -63,26 +63,42 @@ fn main() {
         .expect("write default_trusted_dependencies_list.rs");
 
     // ── Windows .bin/ shim PE ───────────────────────────────────────────────
-    // `BinLinkingShim.rs` does `include_bytes!("bun_shim_impl.exe")` on
+    // `bin_linking_shim_included.rs` does
+    // `include_bytes!(concat!(env!("OUT_DIR"), "/bun_shim_impl.exe"))` on
     // Windows. The real PE is produced by a separate `cargo build -p
     // bun_shim_impl` step (scripts/build/rust.ts) *before* this crate compiles
     // — but a bare `cargo check` run outside the build system has no such step,
-    // and the file is git-ignored. Create a 0-byte placeholder so compilation
-    // succeeds; `embedded_executable_data()` asserts non-empty at runtime so a
-    // placeholder can never silently ship.
+    // and the file is git-ignored. Stage into OUT_DIR: copy the real PE when
+    // present, otherwise write a 0-byte placeholder so compilation succeeds;
+    // `embedded_executable_data()` asserts non-empty at runtime so a placeholder
+    // can never silently ship.
     //
-    // `rerun-if-changed` is the load-bearing line: it makes cargo recompile
-    // this crate when the build system overwrites the placeholder with the
-    // real PE (rustc's dep-info would also catch it, but build.rs's own
+    // BAO PATCH (issue #64): never write into the package source tree — registry
+    // packages are read-only (read-only CARGO_HOME layouts) and carry no
+    // `windows-shim/` directory at all (nested crate dirs are hard-excluded from
+    // cargo packages; bun_install-0.2.3.crate verified empty of that dir).
+    //
+    // `rerun-if-changed` is the load-bearing line: it makes cargo stage the new
+    // PE when the build system overwrites the source-side artifact (rustc's
+    // dep-info would also catch the OUT_DIR file, but build.rs's own
     // `rerun-if-changed` set replaces the default "rerun on any source change"
     // heuristic, so we must list it explicitly).
     if env::var("CARGO_CFG_WINDOWS").is_ok() {
-        let exe = manifest.join("windows-shim").join("bun_shim_impl.exe");
-        if !exe.exists() {
-            fs::write(&exe, [])
-                .unwrap_or_else(|e| panic!("failed to create {}: {e}", exe.display()));
+        let src_exe = manifest.join("windows-shim").join("bun_shim_impl.exe");
+        let out_exe = PathBuf::from(env::var("OUT_DIR").unwrap()).join("bun_shim_impl.exe");
+        if src_exe.exists() {
+            fs::copy(&src_exe, &out_exe).unwrap_or_else(|e| {
+                panic!(
+                    "failed to stage {} -> {}: {e}",
+                    src_exe.display(),
+                    out_exe.display()
+                )
+            });
+            println!("cargo:rerun-if-changed={}", src_exe.display());
+        } else {
+            fs::write(&out_exe, [])
+                .unwrap_or_else(|e| panic!("failed to create {}: {e}", out_exe.display()));
         }
-        println!("cargo:rerun-if-changed={}", exe.display());
     }
 }
 

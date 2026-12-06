@@ -244,8 +244,12 @@ pub mod _bin_linking_shim;
 // directly — the standalone PE entrypoint is gated behind
 // `feature = "shim_standalone"` inside the file, and there is no
 // `#[global_allocator]` in the library configuration.
+// PUBLISH-COPY (issue #64): byte-identical copy of windows-shim/bun_shim_impl.rs
+// — the nested windows-shim crate dir is hard-excluded from cargo packages
+// (verified: bun_install-0.2.3.crate carries no windows-shim/ entries at all),
+// so the Windows-only module ships via this in-package copy. Keep in sync.
 #[cfg(windows)]
-#[path = "windows-shim/bun_shim_impl.rs"]
+#[path = "bun_shim_impl_included.rs"]
 pub mod _bun_shim_impl;
 pub mod windows_shim {
     pub use crate::_bin_linking_shim as bin_linking_shim;

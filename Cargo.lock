@@ -536,7 +536,7 @@ dependencies = [
 
 [[package]]
 name = "bao-mozjs"
-version = "0.24.6"
+version = "0.24.7"
 dependencies = [
  "bao-mozjs-sys",
  "bindgen",
@@ -550,7 +550,7 @@ dependencies = [
 
 [[package]]
 name = "bao-mozjs-collator-glue"
-version = "153.3.1"
+version = "153.3.2"
 dependencies = [
  "arraystring",
  "arrayvec",
@@ -639,7 +639,7 @@ version = "153.3.0"
 
 [[package]]
 name = "bao-mozjs-locale-glue"
-version = "153.3.0"
+version = "153.3.1"
 dependencies = [
  "cbindgen",
  "icu_locale",
@@ -647,7 +647,7 @@ dependencies = [
 
 [[package]]
 name = "bao-mozjs-normalizer-glue"
-version = "153.3.1"
+version = "153.3.2"
 dependencies = [
  "bao-mozjs-icu-normalizer",
  "cbindgen",
@@ -658,7 +658,7 @@ dependencies = [
 
 [[package]]
 name = "bao-mozjs-properties-glue"
-version = "153.3.1"
+version = "153.3.2"
 dependencies = [
  "bao-mozjs-icu-collections",
  "cbindgen",
@@ -680,7 +680,7 @@ version = "153.3.0-0"
 
 [[package]]
 name = "bao-mozjs-sys"
-version = "153.3.0-6"
+version = "153.3.0-7"
 dependencies = [
  "bao-mozjs-collator-glue",
  "bao-mozjs-locale-glue",
@@ -705,7 +705,7 @@ dependencies = [
 
 [[package]]
 name = "bao-mozjs-unicode-bidi-ffi"
-version = "153.3.0"
+version = "153.3.1"
 dependencies = [
  "cbindgen",
  "icu_properties",
@@ -3499,7 +3499,7 @@ dependencies = [
 
 [[package]]
 name = "bun_install"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "bitflags 2.11.1",
  "bstr",
@@ -3662,7 +3662,7 @@ dependencies = [
 
 [[package]]
 name = "bun_libarchive"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bstr",
  "bun_alloc",
@@ -3920,7 +3920,7 @@ dependencies = [
 
 [[package]]
 name = "bun_runtime"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "bao-mozjs",
  "bao-mozjs-sys",

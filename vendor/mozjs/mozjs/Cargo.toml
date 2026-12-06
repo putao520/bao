@@ -8,7 +8,9 @@
 name = "bao-mozjs"
 description = "Rust bindings to the Mozilla SpiderMonkey JavaScript engine."
 repository = "https://github.com/servo/mozjs/"
-version = "0.24.6"
+# 0.24.7 (2026-12-06): mozjs-sys 153.3.0-7 — glue crates republished with
+# issue #66 cbindgen child-env isolation (Windows cross builds unblocked).
+version = "0.24.7"
 authors = ["The Servo Project Developers"]
 license = "MPL-2.0"
 edition = "2021"
@@ -40,7 +42,7 @@ log = "0.4"
 # BAO PATCH (W0b): dep key stays `mozjs_sys` (code uses mozjs_sys::), package
 # renamed to bao-mozjs-sys; version+path dual-declared so `cargo package`
 # rewrites to the registry dep once bao-mozjs-sys is published.
-mozjs_sys = { version = "=153.3.0-6", path = "../mozjs-sys", package = "bao-mozjs-sys" }
+mozjs_sys = { version = "=153.3.0-7", path = "../mozjs-sys", package = "bao-mozjs-sys" }
 num-traits = "0.2"
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]

@@ -27,7 +27,10 @@
 // servo 上游调用(`__bun_stdio_blob_store_new` / `__bun_js_vm_get` 由
 // MiniEventLoop 的 unsafe extern "Rust" 上向契约引用),bao 侧零测试调用点。
 // 见 .plans/coverage-governance-20261017.md。
-#![coverage(off)]
+// issue #65: dual-mode gate — the attribute only exists on nightly (feature
+// `coverage_attribute` is emitted at the crate root under `bao_nightly`).
+// Stable builds drop it entirely; coverage instrumentation is not active there.
+#![cfg_attr(bao_nightly, coverage(off))]
 
 use core::cell::Cell;
 
