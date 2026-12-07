@@ -13,7 +13,9 @@
 edition = "2021"
 rust-version = "1.83"
 name = "bao-mozjs-icu-normalizer"
-version = "153.3.1"
+# 153.3.2 (2026-12-07): ICU4X 2.3 lift (issue #71) — icu_properties widened
+# to ~2.3.0 alongside icu_capi =2.3.0 in mozjs-sys.
+version = "153.3.2"
 authors = ["The ICU4X Project Developers"]
 build = false
 include = [
@@ -165,7 +167,7 @@ optional = true
 default-features = false
 
 [dependencies.icu_properties]
-version = "~2.1.1"
+version = "~2.3.0"
 optional = true
 default-features = false
 

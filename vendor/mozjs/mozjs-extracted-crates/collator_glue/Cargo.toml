@@ -6,12 +6,13 @@ repository = "https://github.com/servo/mozjs"
 name = "bao-mozjs-collator-glue"
 # 153.3.2 (2026-12-06): cbindgen child env isolation (issue #66) — host rustc
 # probe no longer inherits target-build RUSTFLAGS (cargo-xwin lld-link poison).
-version = "153.3.2"
+# 153.3.3 (2026-12-07): icu_collator fork pin -> 153.3.2 (ICU4X 2.3 lift, issue #71).
+version = "153.3.3"
 edition = "2021"
 rust-version.workspace = true
 
 [dependencies]
-icu_collator = { package = "bao-mozjs-icu-collator", version = "=153.3.1", path = "../icu_collator", features = ["latin1", "compiled_data", "unstable"] }
+icu_collator = { package = "bao-mozjs-icu-collator", version = "=153.3.2", path = "../icu_collator", features = ["latin1", "compiled_data", "unstable"] }
 icu_locale_core = "2.1.1"
 tinystr = { version = "0.8.0", default-features = false }
 arraystring = "0.3.0"

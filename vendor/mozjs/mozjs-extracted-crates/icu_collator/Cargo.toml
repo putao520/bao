@@ -13,7 +13,9 @@
 edition = "2021"
 rust-version = "1.82"
 name = "bao-mozjs-icu-collator"
-version = "153.3.1"
+# 153.3.2 (2026-12-07): ICU4X 2.3 lift (issue #71) — icu_locale/icu_properties
+# widened to ~2.3.0 alongside icu_capi =2.3.0 in mozjs-sys.
+version = "153.3.2"
 authors = ["The ICU4X Project Developers"]
 build = false
 include = [
@@ -116,7 +118,7 @@ path = "../icu_collections"
 default-features = false
 
 [dependencies.icu_locale]
-version = "~2.1.1"
+version = "~2.3.0"
 optional = true
 default-features = false
 
@@ -126,13 +128,13 @@ features = ["alloc"]
 default-features = false
 
 [dependencies.icu_normalizer]
-version = "=153.3.1"
+version = "=153.3.2"
 package = "bao-mozjs-icu-normalizer"
 path = "../icu_normalizer"
 default-features = false
 
 [dependencies.icu_properties]
-version = "~2.1.1"
+version = "~2.3.0"
 default-features = false
 
 [dependencies.icu_provider]
@@ -187,7 +189,9 @@ version = "0.3.0"
 version = "2.0.0"
 
 [dev-dependencies.icu_normalizer_data]
-version = "~2.1.1"
+# issue #71: widened alongside icu_capi 2.3.0 (was ~2.1.1) — the dev-dep still
+# enters the workspace resolution graph and conflicts with ICU4X 2.3.
+version = "~2.3.0"
 default-features = false
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies.criterion]
