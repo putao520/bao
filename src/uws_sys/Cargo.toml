@@ -11,7 +11,9 @@ name = "bun_uws_sys"
 # explicit `typename` on dependent-type callback params (a form clang 15+
 # only; clang 14 — rust:1-bookworm / MW desktop image — rejected all 9
 # sites). Clean rust:1-bookworm consumer probe: cargo check RC=0.
-version = "0.2.6"
+# 0.2.7 (2026-12-07): windows arms probe clang-only -Wno-* flags with the real
+# toolchain (issue #67 same class; cl.exe D8021 cure, clang-cl suppression kept).
+version = "0.2.7"
 edition.workspace = true
 description.workspace = true
 license.workspace = true

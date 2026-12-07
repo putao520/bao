@@ -195,7 +195,15 @@ pub extern "C" fn is_executable_file(path: *const c_char) -> bool {
 // c-ares into cares.lib) — a no_mangle mirror here would be a duplicate
 // symbol at the final link, so the seam name resolves to the real c-ares
 // export through a wrapper instead (same safe face for every caller).
-#[cfg(windows)]
+//
+// unix + `external-cares` feature (issue #68): same wrapper shape. A unix
+// consumer that links an external c-ares archive exporting `ares_inet_pton`
+// collides with the default no_mangle mirror ("symbol already defined" at the
+// final link); enabling the feature swaps the mirror for the wrapper so the
+// symbol is supplied by the real archive. The mirror stays the default — a
+// build-time probe cannot know whether the FINAL link graph chains c-ares,
+// so the choice is the consumer's, explicit and fail-loud.
+#[cfg(any(windows, feature = "external-cares"))]
 pub fn ares_inet_pton(af: c_int, src: *const c_char, dst: *mut c_void) -> c_int {
     unsafe extern "C" {
         #[link_name = "ares_inet_pton"]
@@ -205,7 +213,7 @@ pub fn ares_inet_pton(af: c_int, src: *const c_char, dst: *mut c_void) -> c_int 
     unsafe { c_ares_inet_pton(af, src, dst) }
 }
 
-#[cfg(not(windows))]
+#[cfg(all(not(windows), not(feature = "external-cares")))]
 #[unsafe(no_mangle)]
 pub extern "C" fn ares_inet_pton(af: c_int, src: *const c_char, dst: *mut c_void) -> c_int {
     if src.is_null() || dst.is_null() {

@@ -231,9 +231,15 @@ fn main() {
         // -Wno-incompatible-pointer-types globally for C); WIN32_LEAN_AND_MEAN
         // keeps windows.h from pulling wincrypt (it macro-poisons the
         // BoringSSL X509_* names some faces would otherwise collide with).
-        c_build
-            .flag("-Wno-incompatible-pointer-types")
-            .define("WIN32_LEAN_AND_MEAN", None);
+        // issue #67: -Wno-* is clang/GCC-only — probe so cl.exe legs (D8021)
+        // drop it while clang-cl legs keep it.
+        if c_build
+            .is_flag_supported("-Wno-incompatible-pointer-types")
+            .expect("cc flag-support probe failed")
+        {
+            c_build.flag("-Wno-incompatible-pointer-types");
+        }
+        c_build.define("WIN32_LEAN_AND_MEAN", None);
     }
 
     // C source files (uSockets core — platform-independent)
@@ -359,8 +365,16 @@ fn main() {
         .flag(format!("-D{}=1", eventing_macro))
         .flag("-DLIBUS_MAX_READY_POLLS=1024")
         .flag("-DLIBUS_EXT_ALIGNMENT=16")
-        .flag("-fno-exceptions")          // uWS is compiled without exceptions
-        .flag("-Wno-deprecated-declarations");
+        .flag("-fno-exceptions"); // uWS is compiled without exceptions
+    // issue #67: -Wno-* is clang/GCC-only — cl.exe rejects it with D8021.
+    // Probe with the real toolchain: clang-cl legs keep the suppression,
+    // cl.exe legs drop it.
+    if cpp_build
+        .is_flag_supported("-Wno-deprecated-declarations")
+        .expect("cc flag-support probe failed")
+    {
+        cpp_build.flag("-Wno-deprecated-declarations");
+    }
     // Must mirror the C core build: libusockets.h shapes us_loop_t / poll
     // layout by the eventing macro, so a C↔C++ macro mismatch is an ABI
     // break, not a warning. Same rule as above for the socket shape flags.

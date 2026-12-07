@@ -3223,7 +3223,7 @@ dependencies = [
 
 [[package]]
 name = "bun_core"
-version = "0.2.7"
+version = "0.2.8"
 dependencies = [
  "allocator-api2",
  "bstr",
@@ -3499,7 +3499,7 @@ dependencies = [
 
 [[package]]
 name = "bun_install"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "bitflags 2.11.1",
  "bstr",
@@ -3662,7 +3662,7 @@ dependencies = [
 
 [[package]]
 name = "bun_libarchive"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "bstr",
  "bun_alloc",
@@ -4316,7 +4316,7 @@ dependencies = [
 
 [[package]]
 name = "bun_uws_sys"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "bitflags 2.11.1",
  "bstr",

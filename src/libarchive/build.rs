@@ -70,8 +70,19 @@ fn main() {
         .files(SOURCES_WIN.iter().map(|f| src.join(format!("{f}.c"))))
         .define("HAVE_CONFIG_H", Some("1"))
         .define("LIBARCHIVE_STATIC", Some("1"))
-        .define("_CRT_SECURE_NO_DEPRECATE", Some("1"))
-        .flag("-Wno-incompatible-pointer-types-discards-qualifiers");
+        .define("_CRT_SECURE_NO_DEPRECATE", Some("1"));
+
+    // issue #67: the -Wno-* suppression is clang/GCC-only — MSVC cl.exe rejects
+    // it with D8021 before compilation even starts (registry consumers on
+    // Windows). Probe with the real toolchain (cc compiles a tiny TU with the
+    // flag): clang-cl legs keep the suppression, cl.exe legs drop it.
+    const NO_DISCARDED_QUALIFIERS: &str = "-Wno-incompatible-pointer-types-discards-qualifiers";
+    if build
+        .is_flag_supported(NO_DISCARDED_QUALIFIERS)
+        .expect("cc flag-support probe failed")
+    {
+        build.flag(NO_DISCARDED_QUALIFIERS);
+    }
 
     build.compile("archive");
 }

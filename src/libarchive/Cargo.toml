@@ -4,7 +4,9 @@ name = "bun_libarchive"
 # Vec::new()) to to_utf8_list_with_type — stable-toolchain registry consumers
 # previously failed E0308 (ChanVec = allocator_api2 Vec on stable).
 # 0.1.1 (2026-08-19): ChanVec/VecExt sweep
-version = "0.2.2"
+# 0.2.3 (2026-12-07): windows msvc arm probes the clang-only -Wno-* flag with
+# the real toolchain (issue #67; cl.exe D8021 cure, clang-cl suppression kept).
+version = "0.2.3"
 edition.workspace = true
 description.workspace = true
 license.workspace = true

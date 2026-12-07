@@ -1,6 +1,10 @@
 [package]
 name = "bun_core"
-version = "0.2.7"
+# 0.2.8 (2026-12-07): +`external-cares` feature (issue #68) — unix consumers
+# linking an external c-ares archive that exports `ares_inet_pton` enable it to
+# swap the no_mangle mirror seam for the real-archive wrapper (duplicate-symbol
+# cure; windows shape). Default unchanged (mirror).
+version = "0.2.8"
 # 0.1.15 (2026-09-17): #42 — posix_spawn_bun child signal sets were swapped;
 # child now starts from a clean default signal state (3384d1ca).
 # 0.1.1 (2026-08-19): explicit version — breaks workspace inheritance
@@ -29,6 +33,13 @@ readme = "README.md"
 
 [lib]
 path = "lib.rs"
+
+[features]
+# issue #68: unix consumers linking an external c-ares archive that exports
+# `ares_inet_pton` enable this to swap the no_mangle mirror seam for the
+# real-archive wrapper (duplicate-symbol cure; windows shape). See
+# native_seam.rs. Default = mirror (zero behavior change).
+external-cares = []
 
 [lints]
 workspace = true

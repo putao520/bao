@@ -65,7 +65,7 @@ bun_threading = { path = "../threading", version = "^0.2.0" }
 bun_core = { path = "../bun_core", version = "0.2.1" }
 bun_url = { path = "../url", version = "^0.2.1" }
 bun_uws = { path = "../uws", version = "^0.2.1" }
-bun_uws_sys = { path = "../uws_sys", version = "^0.2.6" }
+bun_uws_sys = { path = "../uws_sys", version = "^0.2.7" }
 # @trace REQ-ENG-006 [api:Bun.semver.order] — Bun's own semver implementation
 # (parse + orderWithoutBuild), the same engine install/resolver use.
 bun_semver = { path = "../semver", version = "^0.2.0" }

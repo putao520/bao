@@ -748,7 +748,10 @@ impl TarballStream {
             let root: &[OSPathChar] = root_it.next().unwrap_or(&[]);
             #[cfg(windows)]
             {
-                let result = strings::to_utf8_list_with_type(Vec::new(), root)?;
+                // issue #70: the parameter is bun_core's `ChanVec<u8>` (std Vec
+                // on nightly, the allocator_api2 mirror on stable) — a plain
+                // std Vec::new() is a distinct type (E0308, same class as #63).
+                let result = strings::to_utf8_list_with_type(bun_core::vec::ChanVec::new(), root)?;
                 self.resolved_github_dirname = FileSystem::instance()
                     .dirname_store()
                     .append(&result)

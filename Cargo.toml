@@ -176,10 +176,10 @@ bun_css = { path = "src/css", version = "0.2.3" }
 bun_errno = { path = "src/errno", version = "0.2.1" }
 bun_glob = { path = "src/glob", version = "0.2.2" }
 bun_http = { path = "src/http", version = "0.2.7" }
-bun_install = { path = "src/install", version = "0.2.4" }
+bun_install = { path = "src/install", version = "0.2.5" }
 bun_parsers = { path = "src/parsers", version = "0.2.1" }
 bun_io = { path = "src/io", version = "0.2.3" }
-bun_libarchive = { path = "src/libarchive", version = "0.2.2" }
+bun_libarchive = { path = "src/libarchive", version = "0.2.3" }
 bun_md = { path = "src/md", version = "0.2.1" }
 bun_paths = { path = "src/paths", version = "0.2.1" }
 bun_resolver = { path = "src/resolver", version = "0.2.3" }
@@ -218,7 +218,7 @@ bun_standalone_graph = { path = "src/standalone_graph", version = "0.2.0" }
 bun_uws = { path = "src/uws", version = "0.2.4" }
 bun_wyhash = { path = "src/wyhash", version = "0.1.0" }
 bun_hash = { path = "src/hash", version = "0.1.0" }
-bun_core = { path = "src/bun_core", version = "0.2.7" }
+bun_core = { path = "src/bun_core", version = "0.2.8" }
 bun_core_macros = { path = "src/bun_core_macros", version = "0.1.0" }
 bun_output_tags = { path = "src/bun_output_tags", version = "0.1.0" }
 bun_router = { path = "src/router", version = "0.2.0" }
@@ -246,7 +246,7 @@ bun_libuv_sys = { path = "src/libuv_sys", version = "0.2.2" }
 bun_simdutf_sys = { path = "src/simdutf_sys", version = "0.1.0" }
 bun_spawn_sys = { path = "src/spawn_sys", version = "0.2.0" }
 bun_tcc_sys = { path = "src/tcc_sys", version = "0.1.0" }
-bun_uws_sys = { path = "src/uws_sys", version = "0.2.6" }
+bun_uws_sys = { path = "src/uws_sys", version = "0.2.7" }
 
 # @trace REQ-ENG-BUILDGOV-001 (P0+P1; size audit .plans/audits-20261017/
 # size-audit-report.md, 2026-10-17): release is the DISTRIBUTION form.

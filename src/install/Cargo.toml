@@ -8,7 +8,9 @@ name = "bun_install"
 # windows-shim dir is hard-excluded from cargo packages) and build.rs stages the
 # shim PE into OUT_DIR instead of writing into the (read-only, dir-absent) registry
 # source tree.
-version = "0.2.4"
+# 0.2.5 (2026-12-07): TarballStream windows arm passes bun_core ChanVec::new()
+# (issue #70; std Vec E0308 cure, same class as #63).
+version = "0.2.5"
 edition.workspace = true
 description.workspace = true
 license.workspace = true
