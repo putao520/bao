@@ -1,6 +1,6 @@
 [package]
 name = "bao-servo-allocator"
-version = "0.5.5"
+version = "0.5.6"
 publish = true
 authors = ["The Servo Project Developers"]
 license = "MPL-2.0"
@@ -9,39 +9,27 @@ rust-version = "1.88.0"
 repository = "https://github.com/servo/servo"
 description = "A component of the servo web-engine."
 [lib]
+name = "servo_allocator"
 path = "lib.rs"
 
-name = "servo_allocator"
+# BAO PATCH (2026-12-08, user ruling R12 — pure-Rust program W1): the custom
+# allocator feature set is deleted wholesale — `install-global-allocator` /
+# `use-jemalloc` / `allocation-tracking` are gone together with tracking.rs,
+# the jemalloc introspection platform, and the tikv-jemalloc-sys /
+# tikv-jemallocator optional dependencies. The process allocator is System
+# unconditionally; only the System introspection platform remains.
+# 0.5.5 (2026-10-28): embed-host fix — features fully opt-in, default build
+# had no custom allocator.
 [features]
-# BAO PATCH (embed): the custom allocator is fully opt-in — the default build
-# has NO custom allocator at all: no `#[global_allocator]` installed and no
-# tikv-jemalloc deps in the graph (System allocator + System introspection).
-# Library embeds (frog tools path-dep on package `bao`) own the process
-# allocator; dual `#[global_allocator]` fails link.
-# `install-global-allocator` is the single knob (implies use-jemalloc —
-# installing the System allocator is meaningless): install jemalloc as the
-# process allocator with the matching introspection platform. The standalone
-# bao binary enables it (upstream servoshell parity).
-allocation-tracking = ["backtrace", "dep:rustc-hash", "log", "install-global-allocator"]
-use-jemalloc = ["dep:tikv-jemalloc-sys", "dep:tikv-jemallocator"]
-
 default = []
-install-global-allocator = ["use-jemalloc"]
-[dependencies]
-backtrace = {version = "0.3", optional = true}
-log = {version = "0.4.32", optional = true}
-rustc-hash = {version = "2.1.2", optional = true}
 
-[target.'cfg(not(any(windows, target_env = "ohos")))'.dependencies]
+[dependencies]
+
+[target.'cfg(not(windows))'.dependencies]
 libc = {version = "0.2"}
-tikv-jemalloc-sys = {version = "0.6.1", features = ["stats"], optional = true}
-tikv-jemallocator = {version = "0.6.1", optional = true}
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = {version = "0.61", features = ["Win32_System_Memory"]}
-
-[target.'cfg(target_env = "ohos")'.dependencies]
-libc = {version = "0.2"}
 
 [lints.rust]
 unexpected_cfgs = {level = "warn", check-cfg = ["cfg(crown)", "cfg(coverage)", "cfg(llvm_pgo)", "cfg(ohos_mock)"]}

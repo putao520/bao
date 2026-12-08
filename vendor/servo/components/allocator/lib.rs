@@ -2,41 +2,19 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-//! Selecting the default global allocator for Servo, and exposing common
-//! allocator introspection APIs for memory profiling.
+//! Allocator introspection for memory profiling.
+//!
+//! BAO PATCH (2026-12-08, user ruling R12 — pure-Rust program W1): the custom
+//! allocator feature set (`install-global-allocator` / `use-jemalloc` /
+//! `allocation-tracking`) is deleted wholesale. The process allocator is
+//! System unconditionally; no `#[global_allocator]` is installed by this
+//! crate, and the jemalloc introspection platform is gone together with the
+//! tikv-jemalloc-sys/tikv-jemallocator dependencies. Only the System
+//! introspection platform remains (usable_size / libc_compat / heap_reports),
+//! which is safe because Rust allocations now always flow through the system
+//! allocator.
 
 use std::os::raw::c_void;
-
-// BAO PATCH (embed): the global allocator is installed ONLY behind
-// `install-global-allocator` — library embeds (frog tools path-dep on
-// package `bao`) provide their own process allocator; dual
-// `#[global_allocator]` fails the link. Standalone servo/shell builds
-// enable the feature explicitly.
-#[cfg(all(not(feature = "allocation-tracking"), feature = "install-global-allocator"))]
-#[global_allocator]
-static ALLOC: Allocator = Allocator;
-
-#[cfg(all(feature = "allocation-tracking", feature = "install-global-allocator"))]
-#[global_allocator]
-static ALLOC: crate::tracking::AccountingAlloc<Allocator> =
-    crate::tracking::AccountingAlloc::with_allocator(Allocator);
-
-#[cfg(feature = "allocation-tracking")]
-mod tracking;
-
-pub fn is_tracking_unmeasured() -> bool {
-    cfg!(feature = "allocation-tracking")
-}
-
-pub fn dump_unmeasured(_writer: impl std::io::Write) {
-    #[cfg(feature = "allocation-tracking")]
-    ALLOC.dump_unmeasured_allocations(_writer);
-}
-
-pub fn disable_unmeasured_tracking() {
-    #[cfg(feature = "allocation-tracking")]
-    ALLOC.disable();
-}
 
 pub struct HeapReport {
     pub path: &'static str,
@@ -51,132 +29,10 @@ type EnclosingSizeFn = unsafe extern "C" fn(*const c_void) -> usize;
 /// No restrictions. The passed pointer is never dereferenced.
 /// This function is only marked unsafe because the MallocSizeOfOps APIs
 /// requires an unsafe function pointer.
-#[cfg(feature = "allocation-tracking")]
-unsafe extern "C" fn enclosing_size_impl(ptr: *const c_void) -> usize {
-    let (adjusted, size) = crate::ALLOC.enclosing_size(ptr);
-    if size != 0 {
-        crate::ALLOC.note_allocation(adjusted, size);
-    }
-    size
-}
-
 #[expect(non_upper_case_globals)]
-#[cfg(feature = "allocation-tracking")]
-pub static enclosing_size: Option<EnclosingSizeFn> = Some(crate::enclosing_size_impl);
-
-#[expect(non_upper_case_globals)]
-#[cfg(not(feature = "allocation-tracking"))]
 pub static enclosing_size: Option<EnclosingSizeFn> = None;
 
-// BAO PATCH (embed): the introspection platform must follow the allocator
-// that actually owns process pointers. Without `install-global-allocator`,
-// Rust allocations flow through the system allocator even when
-// `use-jemalloc` is on — jemalloc introspection (usable_size /
-// libc_compat / heap_reports) on system-owned pointers is cross-allocator
-// UB. jemalloc is only the real process allocator when installed.
-#[cfg(all(
-    feature = "use-jemalloc",
-    feature = "install-global-allocator",
-    not(any(windows, target_env = "ohos"))
-))]
-mod platform {
-    use std::ffi::CStr;
-    use std::mem::size_of_val;
-    use std::os::raw::c_void;
-    use std::ptr;
-
-    use tikv_jemalloc_sys::mallctl;
-    pub use tikv_jemallocator::Jemalloc as Allocator;
-
-    pub fn heap_reports() -> Vec<crate::HeapReport> {
-        vec![
-            crate::HeapReport {
-                path: "jemalloc-heap-allocated",
-                size: jemalloc_stat(c"stats.allocated"),
-            },
-            crate::HeapReport {
-                path: "jemalloc-heap-active",
-                size: jemalloc_stat(c"stats.active"),
-            },
-            crate::HeapReport {
-                path: "jemalloc-heap-mapped",
-                size: jemalloc_stat(c"stats.mapped"),
-            },
-        ]
-    }
-
-    fn jemalloc_stat(value_name: &CStr) -> Option<usize> {
-        // Before we request the measurement of interest, we first send an "epoch"
-        // request. Without that jemalloc gives cached statistics(!) which can be
-        // highly inaccurate.
-        let epoch_c_name = c"epoch";
-        let mut epoch: u64 = 0;
-        let epoch_ptr = &raw mut epoch;
-        let mut epoch_len = size_of_val(&epoch);
-
-        let mut value: usize = 0;
-        let value_ptr = &raw mut value;
-        let mut value_len = size_of_val(&value);
-
-        // Using the same values for the `old` and `new` parameters is enough
-        // to get the statistics updated.
-        let rv = unsafe {
-            mallctl(
-                epoch_c_name.as_ptr(),
-                epoch_ptr.cast(),
-                &mut epoch_len,
-                epoch_ptr.cast(),
-                epoch_len,
-            )
-        };
-        if rv != 0 {
-            return None;
-        }
-
-        let rv = unsafe {
-            mallctl(
-                value_name.as_ptr(),
-                value_ptr.cast(),
-                &mut value_len,
-                ptr::null_mut(),
-                0,
-            )
-        };
-        if rv != 0 {
-            return None;
-        }
-
-        Some(value)
-    }
-
-    /// Get the size of a heap block.
-    ///
-    /// # Safety
-    ///
-    /// Passing a non-heap allocated pointer to this function results in undefined behavior.
-    pub unsafe extern "C" fn usable_size(ptr: *const c_void) -> usize {
-        let size = unsafe { tikv_jemallocator::usable_size(ptr) };
-        #[cfg(feature = "allocation-tracking")]
-        crate::ALLOC.note_allocation(ptr, size);
-        size
-    }
-
-    /// Memory allocation APIs compatible with libc
-    pub mod libc_compat {
-        pub use tikv_jemalloc_sys::{free, malloc, realloc};
-    }
-}
-
-#[cfg(all(
-    not(windows),
-    any(
-        target_env = "ohos",
-        not(all(
-            feature = "use-jemalloc",
-            feature = "install-global-allocator"
-        ))
-    )
-))]
+#[cfg(not(windows))]
 mod platform {
     pub use std::alloc::System as Allocator;
     use std::os::raw::c_void;
@@ -189,21 +45,16 @@ mod platform {
     pub unsafe extern "C" fn usable_size(ptr: *const c_void) -> usize {
         #[cfg(target_vendor = "apple")]
         unsafe {
-            let size = libc::malloc_size(ptr);
-            #[cfg(feature = "allocation-tracking")]
-            crate::ALLOC.note_allocation(ptr, size);
-            size
+            libc::malloc_size(ptr)
         }
 
         #[cfg(not(target_vendor = "apple"))]
         unsafe {
-            let size = libc::malloc_usable_size(ptr as *mut _);
-            #[cfg(feature = "allocation-tracking")]
-            crate::ALLOC.note_allocation(ptr, size);
-            size
+            libc::malloc_usable_size(ptr as *mut _)
         }
     }
 
+    /// Memory allocation APIs compatible with libc
     pub mod libc_compat {
         pub use libc::{free, malloc, realloc};
     }
@@ -234,10 +85,7 @@ mod platform {
                 ptr = *(ptr as *const *const c_void).offset(-1)
             }
 
-            let size = HeapSize(heap, 0, ptr) as usize;
-            #[cfg(feature = "allocation-tracking")]
-            crate::ALLOC.note_allocation(ptr, size);
-            size
+            HeapSize(heap, 0, ptr) as usize
         }
     }
 

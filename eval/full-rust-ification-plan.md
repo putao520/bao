@@ -24,19 +24,19 @@
 | # | 库/能力 | 现状（实测） | 目标形态 | 候选（实测索引状态） | 波次 | 状态 |
 |---|---|---|---|---|---|---|
 | 1 | **mozjs（JS 引擎）** | 1799 C++ 文件，11 项 BAO patch | **baojs 子项目**（`/home/putao/code/rust/baojs`，JIT-first：Cranelift tier-1 + 分代 GC + ICU4X 2.3 直连；cranelift-codegen 实测 latest 0.139.0-rc.1 / 2026-12-05 活跃） | 用户已裁决；对拍 oracle=boa 0.22 + SM153 | 子项目 P0-P5（见 baojs/PLAN.md） | 🚧 P0（规划已落档） |
-| 2 | **libuv** | 323 C 文件（links=uv） | 裁撤：事件循环已由 `bao_uloop`（纯 Rust，epoll 共享 FilePoll fd）承载 | bao_uloop 0.2.4 在位 | W1 消费面盘点 → W2 逐面迁移 → W3 删 crate | 🚧 W1 |
+| 2 | **libuv** | 323 C 文件（links=uv） | 裁撤：事件循环已由 `bao_uloop`（纯 Rust，epoll 共享 FilePoll fd）承载 | bao_uloop 0.2.4 在位 | W1 消费面盘点 → W2 逐面迁移 → W3 删 crate | 🚧 W1 盘点完成（lock 依赖图实测：消费 crate = bun_cares_sys / bun_errno / bun_spawn_sys / bun_sys / bun_uws_sys 五件 + crate 内部 uv_run/uv_timer_init/uv_async_send 调用面；bao_uloop 零 libuv 引用） |
 | 3 | **c-ares** | 91 C 文件 | `hickory-resolver`（纯 Rust DNS） | NOT-IN-LOCK（待加；注意与 #68 `external-cares` feature 动静面重排） | W1 PoC 对拍（真实解析/EDNS/超时）→ W2 bun_dns 切换 | 📋→🔬 |
 | 4 | **harfbuzz** | registry `harfbuzz-sys`（servo fonts 消费） | `rustybuzz`（真移植） | NOT-IN-LOCK | W1 PoC 对拍（shaping 输出逐例）→ W2 fonts 栈切换 | 📋→🔬 |
 | 5 | **simdutf** | 1 C 文件 | `simdutf8`（校验）+ `encoding_rs`（转码） | simdutf8 0.1.5 已在 lock | W1 API 覆盖矩阵 → W2 切换 | 📋 |
-| 6 | **lolhtml** | sys 层（上游本体 Rust） | 去 sys 层直连 `lol_html` crate | REQ-PURE-008 已覆盖 | W1 实施核验 | ✅（REQ 覆盖，实施待核验） |
-| 7 | **uWS/uSockets** | 29 C 文件 + `libuwsockets.cpp` | mio + hyper + tungstenite 重组 `bun_uws::App` 面 | mio 1.2.1 / hyper 1.10 / tungstenite 0.30 均已在 lock | W1 立法裁决请求 → W2 指纹 parity 方案 → W3 PoC 重组 → W4 消费面切换 | 📋（**立法门前置**：推翻「禁替代 us_socket_*」+ Stealth H2 AKAMAI 指纹载体迁移方案） |
+| 6 | **lolhtml** | sys 层（上游本体 Rust） | 去 sys 层直连 `lol_html` crate | REQ-PURE-008 已覆盖 | W1 实施核验 | ✅ W1 核验完成（实测：bun_lolhtml_sys 零 C/C++ 文件、thin compat over lol_html 3.0 纯 Rust、vendor c-api stub 已删——目标态已达成，wrapper crate 删除属零收益改名留 W5 可选） |
+| 7 | **uWS/uSockets** | 29 C 文件 + `libuwsockets.cpp` | mio + hyper + tungstenite 重组 `bun_uws::App` 面 | mio 1.2.1 / hyper 1.10 / tungstenite 0.30 均已在 lock | W1 立法裁决请求 → W2 指纹 parity 方案 → W3 PoC 重组 → W4 消费面切换 | 📋 W1 立法修订完成（CLAUDE.md「复用优先/禁替代 us_socket_*」条目已标注被 2026-12-08 裁决取代路径，W2 指纹 parity 过门前 incumbent 保留生效；PoC 未启动） |
 
 ### B. 不能简单 Rust 对应 → 相似库候选（实测索引直探）
 
 | # | 库 | 现状 | 相似库候选（crates.io 实测） | 评估方向 |
 |---|---|---|---|---|
 | 8 | **freetype 底层光栅化** | registry freetype-sys 0.23（wrapper 已是 Rust） | **swash 0.2.10**（2026-07-17 活跃；fontdue 0.9.5 2026-10-19；ab_glyph 0.2.32 2025-09） | swash：纯 Rust 字体整形+光栅化（servo fonts 栈的 harfbuzz+freetype 双替潜在合一）；fontdue：纯 Rust 光栅化。**PoC 判据 = 与 freetype 输出逐像素对拍 + 性能 bench**。若 swash PoC 过，#4 harfbuzz 与本项可能一并收敛 |
-| 9 | **tcc（C JIT 编译器）** | 绑外部 libtcc（实测消费面：`bun_tcc_sys` 无上游 workspace 消费者——根 Cargo.toml 无依赖声明命中） | 无 C 源兼容的纯 Rust C 编译器；**cranelift-codegen 0.139.0-rc.1**（2026-12-05 活跃）是其代码生成域的相似物（baojs JIT 后端已选用） | tcc 面先核消费面是否实际存在（S3/S4 实测：src/tcc_sys 在位但根图无消费者）——若为零消费死代码，直接裁撤而非找替代 |
+| 9 | **tcc（C JIT 编译器）** | 绑外部 libtcc（实测消费面：`bun_tcc_sys` 无上游 workspace 消费者——根 Cargo.toml 无依赖声明命中） | 无 C 源兼容的纯 Rust C 编译器；**cranelift-codegen 0.139.0-rc.1**（2026-12-05 活跃）是其代码生成域的相似物（baojs JIT 后端已选用） | ✅ W1 裁撤完成（实测根图零消费者：src/tcc_sys 3 文件已删、根 manifest 悬空 workspace-dep 行已移除、farm 再生 lock 无 bun_tcc_sys 条目） |
 | 10 | **lsquic（QUIC）** | 92 C 文件（links=lsquic） | **quiche 0.30.1**（2026-11-10 活跃，Cloudflare，本体 Rust）/ quinn 0.11.12（2026-09-14） | 回指 REQ-PURE-007（保留已推翻）；h3 面走 REQ-H3-001 跟踪。quiche 作为未来 h3 立项时的首选候选在此登记 |
 | 11 | **boringssl** | csrc 镜像 | **rustls 0.23.48**（2026-12-03 活跃；已在 lock 0.23.46） | 🚫 不立项（REQ-PURE-001 指纹宪法：JA3/JA4 由 cipher/extension 精细排序承载，rustls 形态不同）；rustls 仅作相似库登记 |
 | 12 | **servo / stylo / webrender** | 实测纯 Rust（C/C++=0） | 无需动作 | — | ✅ 天然达标 |

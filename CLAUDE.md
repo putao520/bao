@@ -50,10 +50,15 @@ Bun workspace 中 ~85 个纯 Rust crate(零 JSC)是经过生产验证的高性�
 
 **禁止手写**(链接 / 复用 C++ 二进制或 Bun crate):
 
-- `us_socket_*` / `us_socket_group_*` / `us_listen_socket_*` → 链接 C++ `libuwsockets.cpp` 二进制
-- `bsd_send` / `bsd_shutdown` 等 BSD socket 辅助 → C++ 二进制已有
-- HTTP 解析/响应 → `bun_uws::App`(C++ 二进制)已有
-- DNS → `bun_dns` 已有
+> **本节已被用户裁决 2026-12-08 部分推翻(全量纯 Rust 化程序,openspec change `full-pure-rust-program`)**:
+> - `us_socket_*` / `bsd_*` / HTTP 解析 / WebSocket 面(uWS/uSockets C 线)→ 走 mio+hyper+tungstenite 纯 Rust 重组线(W2 PoC,门=Stealth H2 AKAMAI 指纹 Chromium wire oracle 对拍差异=0 + farm bench 回退≤5%);过门前本节禁令仍然生效(incumbent 保留)。
+> - `bun_dns`(c-ares)→ W3 hickory-resolver 对拍过门后切换;`external-cares` feature(#68)随替换退役。
+> - 治理锚:eval/full-pure-rust-tech-proposal.md(裁决总账 R1–R13)/ eval/full-rust-ification-plan.md(活计划)/ PRD-REQ-PURE-010。
+
+- `us_socket_*` / `us_socket_group_*` / `us_listen_socket_*` → 链接 C++ `libuwsockets.cpp` 二进制(**已被上款裁决取代路径,W2 过门前生效**)
+- `bsd_send` / `bsd_shutdown` 等 BSD socket 辅助 → C++ 二进制已有(**同上,W2 过门前生效**)
+- HTTP 解析/响应 → `bun_uws::App`(C++ 二进制)已有(**同上,W2 过门前生效**)
+- DNS → `bun_dns` 已有(**W3 hickory-resolver 过门前生效**)
 - 模块解析 → `bun_resolver` 已有
 - Base64 → `bun_base64` 已有
 

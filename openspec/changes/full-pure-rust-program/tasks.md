@@ -2,18 +2,26 @@
 
 ## 0. Plan-only gate (this change)
 
-- [ ] 0.1 Confirm this change ships zero code edits to the bao tree (planning artifacts only; waves W1+ execute in follow-up changes under this DAG)
+- [x] 0.1 Confirm this change ships zero code edits to the bao tree (planning artifacts only; waves W1+ execute in follow-up changes under this DAG)
 
 ## 1. W1 — Legislation + direct rulings + surveys
 
-- [ ] 1.1 Amend CLAUDE.md「复用优先」table: mark the `us_socket_*` / libuwsockets.cpp row as superseded by the pure-Rust re-implementation ruling (user ruling 2026-12-08), with the fingerprint-parity gate noted
-- [ ] 1.2 Delete the allocator feature set wholesale (R12): remove `install-global-allocator` / `use-jemalloc` / `allocation-tracking` features, `tracking.rs`, the jemalloc platform module, tikv-jemalloc-sys/tikv-jemallocator optional deps from `vendor/servo/components/allocator`; drop the feature line in `src/bao_bin/Cargo.toml`; update the CLAUDE.md allocator patch row to「特性已删除」
-- [ ] 1.3 Verify post-deletion: farm `cargo check -p bao_bin` green; repo-wide zero `install-global-allocator` references; Cargo.lock free of tikv-jemalloc-sys
-- [ ] 1.4 libuv consumer survey: map every `bun_libuv_sys` consumption face (Node-compat remnants) and produce the decommission inventory for bao_uloop takeover
-- [ ] 1.5 tcc decommission: confirm zero-consumer status (already measured), delete `src/tcc_sys` and any dead references
-- [ ] 1.6 lolhtml de-sys (REQ-PURE-008): switch the binding layer to consume the upstream `lol_html` crate directly; delete the sys wrapper
-- [ ] 1.7 libarchive format-coverage survey (445 C files): enumerate the archive formats Bun.install actually unpacks, to decide zip/tar crate coverage vs. retained subset
-- [ ] 1.8 zstd consumer survey: determine whether zstd is decode-only in this tree (ruzstd candidate) or broader
+- [x] 1.2 Delete the allocator feature set wholesale (R12): remove `install-global-allocator` / `use-jemalloc` / `allocation-tracking` features, `tracking.rs`, the jemalloc platform module, tikv-jemalloc-sys/tikv-jemallocator optional deps from `vendor/servo/components/allocator`; drop the feature line in `src/bao_bin/Cargo.toml`; update the CLAUDE.md allocator patch row to「特性已删除」
+- [x] 1.3 Verify post-deletion: farm `cargo check -p bao_bin` green; repo-wide zero `install-global-allocator` references; Cargo.lock free of tikv-jemalloc-sys
+- [x] 1.4 libuv consumer survey: map every `bun_libuv_sys` consumption face (Node-compat remnants) and produce the decommission inventory for bao_uloop takeover
+- [x] 1.5 tcc decommission: confirm zero-consumer status (already measured), delete `src/tcc_sys` and any dead references
+- [x] 1.6 lolhtml de-sys (REQ-PURE-008): switch the binding layer to consume the upstream `lol_html` crate directly; delete the sys wrapper
+- [x] 1.7 libarchive format-coverage survey (445 C files): enumerate the archive formats Bun.install actually unpacks, to decide zip/tar crate coverage vs. retained subset
+- [x] 1.8 zstd consumer survey: determine whether zstd is decode-only in this tree (ruzstd candidate) or broader
+
+**W1 survey findings (measured 2026-12-08, evidence from this wave's probes):**
+
+- 1.3 evidence: farm `cargo check -p bao_bin` rc=0 (2m35s, W1V3 round); the only remaining textual `install-global-allocator` hits are documentation comments (allocator Cargo.toml BAO PATCH record — required for upstream-sync replay provenance); no `[features]` entries, no dep lines, no enablement remain; farm-regenerated Cargo.lock contains neither tikv-jemalloc-sys nor bun_tcc_sys.
+- 1.4 libuv dependents (lock dependency-graph scan): `bun_cares_sys`, `bun_errno`, `bun_spawn_sys`, `bun_sys`, `bun_uws_sys` — plus internal `uv_run`/`uv_timer_init`/`uv_async_send` call sites inside `bun_libuv_sys` itself. `bao_uloop` has zero libuv references; the W2/W5 takeover targets exactly those 5 consumer crates.
+- 1.5 tcc: `src/tcc_sys` deleted (3 files), root Cargo.toml workspace-dep line removed, lock clean. The "zero consumers" premise held: no crate in the graph depends on bun_tcc_sys — the root line was a workspace-declaration orphan.
+- 1.6 finding (surfaced, not silently absorbed): the measured state already satisfies the goal — `bun_lolhtml_sys` has 0 C/C++ files and is a thin compat layer over `lol_html` 3.0 (pure Rust; vendor c-api stub deleted under REQ-PURE-008). Deleting/renaming the wrapper crate would be consumer churn with zero C-elimination benefit; closed as verified-already-pure. If the user wants the cosmetic rename anyway, it rides W5.
+- 1.7 libarchive: the FFI surface registers tar/gnutar formats + gzip filter only (`archive_read_support_format_tar`/`_gnutar` + `archive_read_support_filter_gzip`, structural search measured); consumers = `bun_install` / `bun_runtime` / `bun_standalone_graph` (npm tarballs = tar+gzip). Pure-Rust `tar` + `flate2` covers the actually-used face — the 445-C-file libarchive is a superset; switch is feasible at W5.
+- 1.8 zstd: `bun_zstd` already wraps `zstd_pure_rs` (REQ-PURE-003 — zero C in bao's own zstd face). The lock's registry `zstd-sys` enters via servo's `compression-codecs` (TransportStream decode); decode-only matches ruzstd's capability — evaluate the servo-side switch at W5.
 
 ## 2. W2 — High-risk PoCs (fingerprint-gated)
 

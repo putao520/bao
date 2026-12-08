@@ -1,6 +1,10 @@
 [package]
+# 0.5.22 (2026-12-08, openspec full-pure-rust-program W1/R12): allocator
+# feature set deleted wholesale — the three tracking-fn consumers in mem.rs
+# (is_tracking_unmeasured / disable_unmeasured_tracking / dump_unmeasured +
+# the UNTRACKED_LOG_FILE face) removed together with the allocator features.
 name = "bao-servo-profile"
-version = "0.5.21"
+version = "0.5.22"
 publish = true
 authors = ["The Servo Project Developers"]
 license = "MPL-2.0"

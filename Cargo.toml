@@ -245,7 +245,6 @@ bun_cares_sys = { path = "src/cares_sys", version = "0.2.1" }
 bun_libuv_sys = { path = "src/libuv_sys", version = "0.2.2" }
 bun_simdutf_sys = { path = "src/simdutf_sys", version = "0.1.0" }
 bun_spawn_sys = { path = "src/spawn_sys", version = "0.2.0" }
-bun_tcc_sys = { path = "src/tcc_sys", version = "0.1.0" }
 bun_uws_sys = { path = "src/uws_sys", version = "0.2.7" }
 
 # @trace REQ-ENG-BUILDGOV-001 (P0+P1; size audit .plans/audits-20261017/
