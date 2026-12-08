@@ -28,7 +28,7 @@
 - [ ] 2.1 uWS re-implementation PoC: mio+hyper+tungstenite prototype behind the `bun_uws::App` facade (API unchanged), including per-WebViewId H2 SETTINGS injection via hyper's http2 settings surface
 - [ ] 2.2 uWS fingerprint parity gate: Chromium wire oracle comparison — JA3-adjacent H2 SETTINGS/frames byte diff must be 0 before any cutover
 - [ ] 2.3 uWS performance gate: farm same-machine bench (throughput/latency/concurrent connections) vs uSockets baseline; >5% regression blocks closure
-- [ ] 2.4 baotls fork setup: fork rustls, create the `baotls` subproject repo with PLAN.md mirroring baojs structure
+- [x] 2.4 baotls fork setup: fork rustls, create the `baotls` subproject repo with PLAN.md mirroring baojs structure (evidence: baotls repo commit e2d244d PLAN.md + 03c4736 rustls 0.23.48 baseline vendored at fork/rustls with archive residue removed; ClientHello anchor corrected to src/client/hs.rs — ClientHelloPayload literal at :396, emit_client_hello_for_retry at :191, measured on the exact tree)
 - [ ] 2.5 baotls PoC: profile-driven ClientHello serialization (cipher list/order, extension list/order, per-profile GREASE, compression algorithms) injected from an SSLConfig-shaped registry
 - [ ] 2.6 baotls fingerprint parity gate: Chromium wire oracle — JA3/JA4/extension byte diff must be 0; failing this halts the line with BoringSSL retained
 - [ ] 2.7 On baotls pass: SSLConfig registry → baotls mapping + per-WebViewId bucket migration; retire bssl-sys/csrc (300 C/C++); switch servo net/script rustls provider off aws-lc-rs so aws-lc-sys exits the graph
