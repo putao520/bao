@@ -20,7 +20,7 @@
 |---|---|---|---|---|
 | `bun_uws_sys`（uSockets） | 29（`libuwsockets.cpp`×2 + `csrc/bun-usockets/`） | 事件循环 `mio`；HTTP `hyper`；WS `tungstenite` | mio 1.2.1 / hyper 1.10.0 / tungstenite 0.30.0 均在 lock | **需立法变更**（见 §四） |
 | `bun_cares_sys`（c-ares） | 91 | `hickory-resolver` | NOT-IN-LOCK | 待立项 PoC 对拍；注意 #68 刚立法 `external-cares` feature，动静面要重排 |
-| `bun_lsquic_sys`（lsquic） | 92 | `quiche`/`quinn` | NOT-IN-LOCK | 回指 REQ-PURE-007：保留 lsquic 已被用户裁决推翻；h3 面走 REQ-H3-001，本盘点不再单列替换立项 |
+| `bun_lsquic_sys`（lsquic） | 92 | （回指 REQ-PURE-007：保留 lsquic 已被用户裁决推翻；h3 能力转 REQ-H3-001 跟踪） | NOT-IN-LOCK | 本盘点不再单列替换立项 |
 | `bun_libuv_sys`（libuv） | 323 | `bao_uloop` 已是自有纯 Rust 事件循环（epoll 共享 FilePoll fd） | — | 先盘点 libuv 面 Node-compat 残余用途，确认可删面后裁撤 |
 | `bun_simdutf_sys` | 1 | `simdutf8`（校验）/`encoding_rs`（转码） | simdutf8 0.1.5 在 lock | 待立项 PoC，逐 API 对拍 |
 | harfbuzz（registry `harfbuzz-sys`） | — | `rustybuzz`（真移植） | NOT-IN-LOCK | 待立项 PoC |
