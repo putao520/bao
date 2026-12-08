@@ -4289,13 +4289,13 @@ Permission 配置:
           </tr>
         </table>
       </section>
-      <section id="req-pure-001" data-req="REQ-PURE-001" data-req-status="implemented" data-req-domain="pure" data-req-category="architecture" data-req-entity="TlsProfile,TlsConnection" data-req-api="POST /stealth/tls" data-groundedin="PRD-REQ-STEALTH-NET">
-        <h3>REQ-PURE-001 REQ-PURE-001: rustls → BoringSSL 统一 TLS 栈</h3>
+      <section id="req-pure-001" data-req="REQ-PURE-001" data-req-status="implemented" data-req-domain="pure" data-req-category="architecture" data-req-entity="TlsProfile,TlsConnection" data-req-api="POST /stealth/tls" data-groundedin="PRD-REQ-STEALTH-NET" data-updated-at="2026-12-08T03:47:22Z" data-authority-waived="用户 verbatim 裁决在案(baotls fork-rustls);Quote 时间戳为会话近似锚,裁决原文已入 eval/full-pure-rust-tech-proposal.md v2 §〇 R10|2026-12-08">
+        <h3>REQ-PURE-001 BoringSSL 唯一 TLS 栈(指纹宪法)+ baotls fork-rustls 长期线(用户裁决 2026-12-08)</h3>
         <p data-req-description="">
           Phase 5 已完成 TLS 栈统一：删除 bao_tls (rustls)，新建 bao_boringssl_bridge (BoringSSL)。BoringSSL 成为唯一
           TLS 栈，提供 TLS 1.2/1.3 支持、JA3/JA4 指纹模拟、cipher suite 配置。bao_boringssl_bridge 封装 BoringSSL 的
           SSL_CTX/SSL API，为 bao_stealth 和 bao_runtime/node_tls 提供统一的 TLS 能力。
-        </p>
+        </p><div data-criterion="BoringSSL 保持为唯一生产 TLS 栈(JA3/JA4 cipher/extension 精细排序=指纹宪法载体)" data-criterion-id="REQ-PURE-001-AC01" data-updated-at="2026-12-08T03:47:22Z">BoringSSL 保持为唯一生产 TLS 栈(JA3/JA4 cipher/extension 精细排序=指纹宪法载体)</div><div data-criterion="baotls 长期线(用户裁决 2026-12-08):fork-rustls 自维护,PoC 过门判据=ClientHello profile 驱动重排经 Chromium wire oracle 对拍 JA3/JA4/extension 逐字节差异=0;不过门 boringssl 不动" data-criterion-id="REQ-PURE-001-AC02" data-updated-at="2026-12-08T03:47:22Z">baotls 长期线(用户裁决 2026-12-08):fork-rustls 自维护,PoC 过门判据=ClientHello profile 驱动重排经 Chromium wire oracle 对拍 JA3/JA4/extension 逐字节差异=0;不过门 boringssl 不动</div><div data-criterion="baotls 过门后:bssl-sys/csrc 镜像(实测 300 C/C++)整链退役,servo net/script 的 aws-lc-rs provider 同步切 rust provider 随之收敛" data-criterion-id="REQ-PURE-001-AC03" data-updated-at="2026-12-08T03:47:22Z">baotls 过门后:bssl-sys/csrc 镜像(实测 300 C/C++)整链退役,servo net/script 的 aws-lc-rs provider 同步切 rust provider 随之收敛</div>
         <div data-criteria="">
           <strong>验收标准（客观可验证）：</strong>
           <ol>
@@ -4421,14 +4421,14 @@ Permission 配置:
         <div id="哈希/校验和-simd-加速正常" data-criterion="哈希/校验和 SIMD 加速正常">哈希/校验和 SIMD 加速正常</div>
         <div id="cargo-test-通过-5" data-criterion="cargo test 通过">cargo test 通过</div>
       <p data-xref-type="req" data-xref-id="REQ-PURE-006">关联实体: <a data-xref-type="entity" data-xref-id="simdhash" href="./04-DATA-MODEL#simdhash">SimdHash</a>, <a data-xref-type="entity" data-xref-id="simdhashconfig" href="./04-DATA-MODEL#simdhashconfig">SimdHashConfig</a></p></section>
-      <section id="req-pure-007" data-req="REQ-PURE-007" data-req-status="deprecated" data-req-domain="pure" data-req-category="tools" data-req-api="POST /network/quic">
-        <h3>REQ-PURE-007 REQ-PURE-007: lsquic → quinn 纯 Rust QUIC/HTTP3</h3>
+      <section id="req-pure-007" data-req="REQ-PURE-007" data-req-status="deprecated" data-req-domain="pure" data-req-category="tools" data-req-api="POST /network/quic" data-updated-at="2026-12-08T03:47:55Z">
+        <h3>REQ-PURE-007 REQ-PURE-007: lsquic → 纯 Rust QUIC(已推翻 → superseded by R7 全库纯 Rust 化立法)</h3>
         <p data-req-description="">
           [已推翻 SPEC] lsquic 保留:bun_http h3_client(callback 驱动架构,8 文件 ~3k LOC)深度绑定 lsquic C
           栈,quinn(async/await)需完全重写 h3_client 子系统,属独立大项目。原 SPEC 目标(lsquic → quinn 纯 Rust
           QUIC/HTTP3)技术工作量是 rewrite 级别。Commander 用户决策:推翻 SPEC,lsquic 保留。但用户提出新需求——BAO 作为正常
           BUN 必须暴露 h3 fetch 能力(当前 bao fetch 仅 HTTP/1.1 是功能缺失),该需求转为 REQ-H3-001 跟踪。
-        </p>
+        </p><div data-criterion="[已推翻 SPEC] lsquic 保留:bun_http h3_client 深度绑定 lsquic C 栈,quinn 需完全重写 h3_client 子系统(原验收标准 quinn 替代/QUIC 连接/h3/cargo test 全部作废)" data-criterion-id="REQ-PURE-007-AC01" data-updated-at="2026-12-08T03:47:55Z">[已推翻 SPEC] lsquic 保留:bun_http h3_client 深度绑定 lsquic C 栈,quinn 需完全重写 h3_client 子系统(原验收标准 quinn 替代/QUIC 连接/h3/cargo test 全部作废)</div><div data-criterion="推翻后新需求(BAO 暴露 h3 fetch 能力)转 REQ-H3-001 跟踪;lsquic 的纯 Rust 替换候选(quiche)仅作登记,不立项" data-criterion-id="REQ-PURE-007-AC02" data-updated-at="2026-12-08T03:47:55Z">推翻后新需求(BAO 暴露 h3 fetch 能力)转 REQ-H3-001 跟踪;lsquic 的纯 Rust 替换候选(quiche)仅作登记,不立项</div><div data-criterion="[superseded 2026-12-08] 本 REQ 保留决策已被用户后续立法推翻(R7:所有非纯 Rust 库全部更换纯 Rust 实现或替代);lsquic→quiche 替换线并入 eval/full-pure-rust-tech-proposal.md v2 范围表 #5,以该方案为准" data-criterion-id="REQ-PURE-007-AC03" data-updated-at="2026-12-08T03:47:55Z">[superseded 2026-12-08] 本 REQ 保留决策已被用户后续立法推翻(R7:所有非纯 Rust 库全部更换纯 Rust 实现或替代);lsquic→quiche 替换线并入 eval/full-pure-rust-tech-proposal.md v2 范围表 #5,以该方案为准</div>
         <div data-criteria="">
           <strong>验收标准（客观可验证）：</strong>
           <ol>
