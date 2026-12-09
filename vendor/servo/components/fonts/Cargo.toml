@@ -1,6 +1,6 @@
 [package]
 name = "bao-servo-fonts"
-version = "0.5.23"
+version = "0.5.24"
 publish = true
 authors = ["The Servo Project Developers"]
 license = "MPL-2.0"
@@ -88,8 +88,10 @@ fontconfig_sys = {package = "yeslogic-fontconfig-sys", version = "6"}
 [target.'cfg(target_os = "android")'.dependencies]
 xml = {version = "1.1"}
 
-[target.'cfg(any(target_os = "android",target_env = "ohos"))'.dependencies]
-freetype-sys = {version = "0.23", features = ["bundled"]}
+# issue #43: 不再为 android/ohos 另钉 freetype-sys ^0.23。
+# links 唯一性覆盖全部 target 臂，^0.23 与 zed-font-kit 的 ^0.20 不能并存。
+# 这些目标沿用上面的 >=0.20.1,<0.24。bundled_freetype 仍要求依赖带 bundled
+# feature；0.20.1 没有该 feature，打开它会失败而不是静默升到 0.23。
 [target.'cfg(target_os = "windows")'.dependencies]
 dwrote = {version = "0.11.5"}
 harfbuzz-sys = {version = "0.8", default-features = false, features = ["directwrite"]}
