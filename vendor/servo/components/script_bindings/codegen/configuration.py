@@ -54,7 +54,7 @@ class Configuration:
     def __init__(self, filename: str, parseData: list[IDLObjectWithIdentifier]) -> None:
         # Read the configuration file.
         glbl = {}
-        exec(compile(open(filename).read(), filename, 'exec'), glbl)
+        exec(compile(open(filename, encoding="utf-8").read(), filename, 'exec'), glbl)
         config = glbl['DOMInterfaces']
         self.enumConfig = glbl['Enums']
         self.dictConfig = glbl['Dictionaries']
