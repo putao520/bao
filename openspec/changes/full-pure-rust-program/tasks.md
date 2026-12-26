@@ -33,7 +33,7 @@
 Execution is paused on the fingerprint-impersonation requirements. The rustls baseline is not an accepted PoC. No cutover or verification is authorized by the current worktree state; standard protocol interoperability does not satisfy the existing fingerprint gate.
 
 **2026-12-26 用户授权（verbatim）**：「剩余项目,我们完全支持你优化和重构,而且尽量彻底清除非PURE RUST的库」——解除上述执行暂停（仅 PoC 实现，2.2/2.6 指纹门与 2.3 性能门判据不变，cutover 仍须过门）。派发登记（Commander，均后台、禁 cargo，验证归 farm 单路）：
-- 2.1 → E5-uws-poc：新建 `src/uws_pure`（bun_uws_pure，mio+hyper+tungstenite），bun_uws::App 门面 parity；不碰 src/uws / src/uws_sys。
+- 2.1 → E5-uws-poc：新建 `src/uws_pure`（bun_uws_pure，mio+hyper+tungstenite），bun_uws::App 门面 parity；不碰 src/uws / src/uws_sys。（2026-12-26 21:xx 原 E5 stall（mio `into_std` 缺 + WithTokioIo 非 std::io），已停下原任务并重派 subagent（task-header 预检过），同 tree `src/uws_pure/`；守恒不变。）
 - 2.5 → E4-baotls-poc：`/home/putao/code/rust/baotls` 仓 rustls fork ClientHello profile 驱动（profiles/ JSON）；工作树三文件未提交改动先审计归属后续写。
 
 - [ ] 2.1 uWS re-implementation PoC: mio+hyper+tungstenite prototype behind the `bun_uws::App` facade (API unchanged), including per-WebViewId H2 SETTINGS injection via hyper's http2 settings surface
