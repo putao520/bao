@@ -92,6 +92,7 @@ members = [
     "vendor/mozjs/src-js",
     "vendor/mozjs/src-intl",
     "vendor/mozjs/src-python",
+    "src/uws_pure",
 ]
 
 [workspace.package]
