@@ -1323,7 +1323,7 @@ dependencies = [
 
 [[package]]
 name = "bao-servo-fonts"
-version = "0.5.24"
+version = "0.5.25"
 dependencies = [
  "app_units",
  "atomic_refcell",
@@ -6304,13 +6304,11 @@ dependencies = [
 [[package]]
 name = "fontsan"
 version = "0.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cff76797a10ce7f8439f6e0a5ed06783e26e60d97e28c8c1c623a608ca67cff9"
 dependencies = [
  "cc",
  "glob",
  "libc",
- "libz-sys",
+ "libz-rs-sys",
  "wuff-capi",
 ]
 
@@ -6361,11 +6359,8 @@ dependencies = [
 [[package]]
 name = "freetype-sys"
 version = "0.23.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eab537ce43cab850c64b4cdc390ce7e4f47f877485ddc323208e268280c308ae"
 dependencies = [
  "cc",
- "libz-sys",
  "pkg-config",
 ]
 

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-exclude = ["vendor/servo", "vendor/ipc-channel", "vendor/stylo", "vendor/stylo_atoms", "vendor/stylo_dom", "vendor/stylo_malloc_size_of", "vendor/stylo_static_prefs", "vendor/stylo_traits", "vendor/selectors", "vendor/servo_arc", "vendor/to_shmem", "vendor/to_shmem_derive", "vendor/freetype-wrapper", "vendor/usvg", "vendor/resvg", "vendor/webrender", "vendor/surfman", "vendor/sea-query-rusqlite", "vendor/webdriver", "examples"]
+exclude = ["vendor/servo", "vendor/ipc-channel", "vendor/stylo", "vendor/stylo_atoms", "vendor/stylo_dom", "vendor/stylo_malloc_size_of", "vendor/stylo_static_prefs", "vendor/stylo_traits", "vendor/selectors", "vendor/servo_arc", "vendor/to_shmem", "vendor/to_shmem_derive", "vendor/freetype-wrapper", "vendor/fontsan", "vendor/freetype-sys", "vendor/usvg", "vendor/resvg", "vendor/webrender", "vendor/surfman", "vendor/sea-query-rusqlite", "vendor/webdriver", "examples"]
 members = [
     # Public unified library entry (consumers depend on package `bao` only).
     "src/bao",
@@ -480,6 +480,16 @@ map_identity = "allow"
 # this chain (dual lock).
 [patch.crates-io]
 freetype = { path = "vendor/freetype-wrapper" }
+# BAO PATCH (REQ-PURE-012, task 5.2): libz-sys exits the default build graph.
+# `fontsan` (vendored 0.7.0: libz-rs-sys 0.5.1 -> 0.6 to unify with the tree's
+# 0.6.x, so both consumers export the same unprefixed zlib symbols) and
+# `freetype-sys` (vendored 0.23.0: libz-sys optional under the `bundled`
+# feature; production Linux uses pkg-config system freetype2). Both keep
+# their ORIGINAL package names so [patch.crates-io] can serve them (cf. W0b
+# note above). See vendor/fontsan/README.bao.md and
+# vendor/freetype-sys/README.bao.md.
+fontsan = { path = "vendor/fontsan" }
+freetype-sys = { path = "vendor/freetype-sys" }
 
 # BAO PATCH (2026-12-05, REQ-ARCH-004 fork-autonomy): the [patch.crates-io]
 # `webdriver` entry is RETIRED. The vendored fork is rename-published as

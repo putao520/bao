@@ -23,7 +23,7 @@ name = "mozjs"
 doctest = false
 
 [features]
-default = ["jit", "libz-sys", "intl"]
+default = ["jit", "libz-rs", "intl"]
 debugmozjs = ["mozjs_sys/debugmozjs"]
 profilemozjs = ["mozjs_sys/profilemozjs"]
 jit = ['mozjs_sys/jit']

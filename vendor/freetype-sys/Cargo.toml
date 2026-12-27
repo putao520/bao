@@ -1,0 +1,40 @@
+# BAO PATCH (REQ-PURE-012, task 5.2): vendored `freetype-sys` 0.23.0 fork.
+# Source = pristine crates.io freetype-sys 0.23.0 (Cargo.toml.orig sha256
+# 5b586f88eeb07c2effb971615a13ebb80165a013c072fe4acde64c9892737cb8 /
+# normalized Cargo.toml sha256
+# 76fb3fcab8c3ecd91fbdf8b3e8c571f6d7475ccc64deeda580732306d84abf90); Cargo.lock
+# and the normalized Cargo.toml are excluded (single compile universe).
+# Single delta: libz-sys is now an OPTIONAL dependency activated only by the
+# `bundled` feature (upstream: unconditional `libz-sys = "1.1.20"`, which
+# made libz-sys part of every default build graph). The production Linux path
+# builds against system freetype2 via pkg-config (build.rs never references
+# libz); only the `bundled` path (which bao does not enable by default) still
+# compiles in the C zlib headers from `libz-sys/src/zlib` and links C zlib —
+# honest boundary recorded in build.rs/README.bao.md.
+# Upstream sync: re-copy sources from the new registry release and replay this
+# optionalization; see README.bao.md.
+# @trace REQ-PURE-012
+[package]
+
+name = "freetype-sys"
+version = "0.23.0"
+authors = ["Coeuvre <coeuvre@gmail.com>"]
+links = "freetype"
+build = "build.rs"
+keywords = ["freetype", "ffi"]
+description = "Low level binding for FreeType font library"
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/PistonDevelopers/freetype-sys.git"
+homepage = "https://github.com/PistonDevelopers/freetype-sys"
+edition = "2018"
+
+[features]
+bundled = ["dep:libz-sys"]
+
+[dependencies]
+libz-sys = { version = "1.1.20", optional = true }
+
+[build-dependencies]
+cc = "1"
+pkg-config = "0.3.11"

@@ -28,7 +28,8 @@ html5ever = {version = "0.40.1"}
 indexmap = {version = "2.14.0", features = ["std"]}
 # Lower bound = the version that renamed safe_to_jsval/safe_from_jsval to the
 # canonical trait methods this crate implements.
-js = {package = "bao-mozjs", path = "../../../mozjs/mozjs", version = ">=0.24.3, <0.25", default-features = false, features = ["intl", "libz-sys"]}
+# REQ-PURE-012: libz-sys -> libz-rs
+js = {package = "bao-mozjs", path = "../../../mozjs/mozjs", version = ">=0.24.3, <0.25", default-features = false, features = ["intl", "libz-rs"]}
 jstraceable_derive = {package = "bao-servo-jstraceable-derive", path = "../jstraceable_derive", version = ">=0.5.2, <0.6.0"}
 keyboard-types = {version = "0.8.3", features = ["serde", "webdriver"]}
 libc = {version = "0.2"}

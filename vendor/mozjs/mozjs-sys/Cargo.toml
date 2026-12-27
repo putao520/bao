@@ -51,7 +51,7 @@ doctest = false
 # verification (which builds with default features only) passes the build.rs
 # libz gate. Matches bao-mozjs's declared defaults exactly; servo consumes via
 # default-features = false and is unaffected.
-default = ["jit", "libz-sys", "intl"]
+default = ["jit", "libz-rs", "intl"]
 debugmozjs = []
 profilemozjs = []
 jit = []
