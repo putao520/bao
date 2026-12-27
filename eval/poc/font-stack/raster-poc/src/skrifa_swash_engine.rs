@@ -111,11 +111,20 @@ impl SkrifaSwashEngine {
             .map_err(|e| format!("skrifa outline draw error for glyph {}: {}", glyph_id, e))?;
 
         // Rasterize collected commands using zeno::Mask (same rasterizer as Render).
+        // Mirror swash::Render: prime the mask size through `inspect` before
+        // filling the buffer. `Mask::placement` computes the bottom-left `top` as
+        // `-offset.y + self.height`, and `self.height` stays zero until the size
+        // is established (zeno 0.3.3 mask.rs:219-251); calling `Mask::render()`
+        // directly reports `top` as the bottom edge instead of the top edge.
         let mut mask = Mask::new(collector.commands());
         mask.origin(Origin::BottomLeft);
         mask.format(Format::Alpha);
 
-        let (buf, placement) = mask.render();
+        let mut buf = Vec::new();
+        mask.inspect(|format, width, height| {
+            buf.resize(format.buffer_size(width, height), 0);
+        });
+        let placement = mask.render_into(&mut buf, None);
 
         let width = placement.width as usize;
         let height = placement.height as usize;
