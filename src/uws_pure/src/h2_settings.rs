@@ -303,4 +303,100 @@ mod tests {
         let parsed = H2Settings::from_json_string(&json).unwrap();
         assert_eq!(parsed.max_concurrent_streams, 1000);
     }
+
+    #[test]
+    fn chrome_profile_matches_bao_stealth_contract() {
+        // Parity contract mirrored from bao_stealth::Http2Fingerprint::chrome()
+        // (src/bao_stealth/src/http2.rs): header_table_size 65536, enable_push
+        // false, max_concurrent_streams 1000, initial_window_size 6291456,
+        // max_frame_size 16384, max_header_list_size 262144, window_update_size
+        // 15663105, pseudo_header_order [":method",":authority",":scheme",":path"],
+        // priority_frame_mode None (Chrome v106+ dropped PRIORITY frames),
+        // priority_frames empty.
+        let ch = H2Settings::chrome();
+        assert_eq!(ch.header_table_size, 65536);
+        assert_eq!(ch.enable_push, false);
+        assert_eq!(ch.max_concurrent_streams, 1000);
+        assert_eq!(ch.initial_window_size, 6291456);
+        assert_eq!(ch.max_frame_size, 16384);
+        assert_eq!(ch.max_header_list_size, 262144);
+        assert_eq!(ch.window_update_size, 15663105);
+        assert_eq!(
+            ch.pseudo_header_order,
+            vec![
+                ":method".to_string(),
+                ":authority".to_string(),
+                ":scheme".to_string(),
+                ":path".to_string(),
+            ]
+        );
+        assert_eq!(ch.priority_frame_mode, PriorityFrameMode::None);
+        assert!(ch.priority_frames.is_empty());
+        assert!(!ch.sends_priority_frames());
+    }
+
+    #[test]
+    fn firefox_profile_matches_bao_stealth_contract() {
+        // Zero-drift regression guard: Firefox contract mirrored from
+        // bao_stealth::Http2Fingerprint::firefox().
+        let ff = H2Settings::firefox();
+        assert_eq!(ff.header_table_size, 65536);
+        assert_eq!(ff.enable_push, false);
+        assert_eq!(ff.max_concurrent_streams, 100);
+        assert_eq!(ff.initial_window_size, 131072);
+        assert_eq!(ff.max_frame_size, 16384);
+        assert_eq!(ff.max_header_list_size, 262144);
+        assert_eq!(ff.window_update_size, 131072);
+        assert_eq!(
+            ff.pseudo_header_order,
+            vec![
+                ":method".to_string(),
+                ":path".to_string(),
+                ":authority".to_string(),
+                ":scheme".to_string(),
+            ]
+        );
+        assert_eq!(ff.priority_frame_mode, PriorityFrameMode::Explicit);
+        assert_eq!(ff.priority_frames.len(), 4);
+        assert!(ff.sends_priority_frames());
+    }
+
+    #[test]
+    fn chrome_settings_frame_payload_is_rfc7540_order() {
+        let ch = H2Settings::chrome();
+        let payload = ch.settings_frame_payload();
+        // RFC 7540 §6.5.2 SETTINGS entries in wire id order 0x01..=0x06.
+        assert_eq!(payload.len(), 6);
+        assert_eq!(payload[0], (0x01, 65536));
+        assert_eq!(payload[1], (0x02, 0));
+        assert_eq!(payload[2], (0x03, 1000));
+        assert_eq!(payload[3], (0x04, 6291456));
+        assert_eq!(payload[4], (0x05, 16384));
+        assert_eq!(payload[5], (0x06, 262144));
+        // Id order is strictly 0x01, 0x02, ..., 0x06.
+        let ids: Vec<u16> = payload.iter().map(|(id, _)| *id).collect();
+        assert_eq!(ids, vec![0x01, 0x02, 0x03, 0x04, 0x05, 0x06]);
+    }
+
+    #[test]
+    fn chrome_settings_frame_payload_serializes_to_golden_bytes() {
+        let ch = H2Settings::chrome();
+        let payload = ch.settings_frame_payload();
+        // 6 bytes per entry: u16 id + u32 value, both big-endian (RFC 7540 §6.5.2).
+        let mut bytes = Vec::with_capacity(payload.len() * 6);
+        for (id, value) in &payload {
+            bytes.extend_from_slice(&id.to_be_bytes());
+            bytes.extend_from_slice(&value.to_be_bytes());
+        }
+        let golden: &[u8] = &[
+            0x00, 0x01, 0x00, 0x01, 0x00, 0x00, // 0x01 HEADER_TABLE_SIZE = 65536
+            0x00, 0x02, 0x00, 0x00, 0x00, 0x00, // 0x02 ENABLE_PUSH = 0
+            0x00, 0x03, 0x00, 0x00, 0x03, 0xE8, // 0x03 MAX_CONCURRENT_STREAMS = 1000
+            0x00, 0x04, 0x00, 0x60, 0x00, 0x00, // 0x04 INITIAL_WINDOW_SIZE = 6291456
+            0x00, 0x05, 0x00, 0x00, 0x40, 0x00, // 0x05 MAX_FRAME_SIZE = 16384
+            0x00, 0x06, 0x00, 0x04, 0x00, 0x00, // 0x06 MAX_HEADER_LIST_SIZE = 262144
+        ];
+        assert_eq!(bytes, golden);
+        assert_eq!(bytes.len(), 36);
+    }
 }
