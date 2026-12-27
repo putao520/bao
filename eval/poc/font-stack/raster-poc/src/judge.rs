@@ -229,17 +229,22 @@ pub struct HintingRow {
     pub ft_glyph_id: u32,
     pub swash_glyph_id: u32,
     pub fontdue_glyph_id: u32,
+    pub skrifa_swash_glyph_id: u32,
     pub ft_hinted_sha256: String,
     pub ft_unhinted_sha256: String,
     pub swash_hinted_sha256: String,
     pub swash_unhinted_sha256: String,
     pub fontdue_sha256: String,
+    pub skrifa_swash_hinted_sha256: String,
+    pub skrifa_swash_unhinted_sha256: String,
     pub ft_hinting_delta: Option<PixelDiff>,
     pub swash_hinting_delta: Option<PixelDiff>,
+    pub skrifa_swash_hinting_delta: Option<PixelDiff>,
     /// The exact hinted cross-engine difference for this glyph. The gate
     /// accepts a hinted-form pixel diff only when it is byte-identical to
     /// this registered value.
     pub hinted_pair_delta: Option<PixelDiff>,
+    pub skrifa_swash_hinted_pair_delta: Option<PixelDiff>,
 }
 
 #[cfg(test)]

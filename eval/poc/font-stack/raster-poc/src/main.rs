@@ -15,7 +15,7 @@ use std::path::PathBuf;
 
 use serde::Serialize;
 
-use font_raster_poc::bitmap::{Canvas, PixelDiff, sha256_hex};
+use font_raster_poc::bitmap::{sha256_hex, Canvas, PixelDiff};
 use font_raster_poc::corpus::{CASES, SIZES};
 use font_raster_poc::fontdue_engine::FontdueEngine;
 use font_raster_poc::fonts::{FontId, FontInput};
@@ -388,10 +388,12 @@ fn execute(dump_dir: Option<PathBuf>) -> i32 {
             };
 
             let pair_start = report.pairs.len();
-            let gate_pairs: [(&'static str, &'static str, &'static str, &'static str); 3] = [
+            let gate_pairs: [(&'static str, &'static str, &'static str, &'static str); 5] = [
                 ("freetype", "no-hinting", "swash", "no-hinting"),
                 ("freetype", "default-hinting", "swash", "hinting"),
                 ("freetype", "no-hinting", "fontdue", "native"),
+                ("freetype", "no-hinting", "skrifa-swash", "no-hinting"),
+                ("freetype", "default-hinting", "skrifa-swash", "hinting"),
             ];
             for (oracle_engine, oracle_hint, candidate_engine, candidate_hint) in gate_pairs {
                 report.summary.pairs_total += 1;
@@ -446,8 +448,18 @@ fn execute(dump_dir: Option<PathBuf>) -> i32 {
                 find("swash", "hinting"),
                 find("swash", "no-hinting"),
                 find("fontdue", "native"),
+                find("skrifa-swash", "hinting"),
+                find("skrifa-swash", "no-hinting"),
             ) {
-                (Some(ft_hint), Some(ft_no), Some(sw_hint), Some(sw_no), Some(fd)) => {
+                (
+                    Some(ft_hint),
+                    Some(ft_no),
+                    Some(sw_hint),
+                    Some(sw_no),
+                    Some(fd),
+                    Some(ss_hint),
+                    Some(ss_no),
+                ) => {
                     let build = || -> Result<HintingRow, String> {
                         Ok(HintingRow {
                             case_id: case.id.to_string(),
@@ -457,15 +469,26 @@ fn execute(dump_dir: Option<PathBuf>) -> i32 {
                             ppem,
                             ft_glyph_id: ft_hint.glyph_id,
                             swash_glyph_id: sw_hint.glyph_id,
+                            skrifa_swash_glyph_id: ss_hint.glyph_id,
                             fontdue_glyph_id: fd.glyph_id,
                             ft_hinted_sha256: require_hash(ft_hint, "ft_hinted")?,
                             ft_unhinted_sha256: require_hash(ft_no, "ft_unhinted")?,
                             swash_hinted_sha256: require_hash(sw_hint, "swash_hinted")?,
                             swash_unhinted_sha256: require_hash(sw_no, "swash_unhinted")?,
                             fontdue_sha256: require_hash(fd, "fontdue")?,
+                            skrifa_swash_hinted_sha256: require_hash(
+                                ss_hint,
+                                "skrifa_swash_hinted",
+                            )?,
+                            skrifa_swash_unhinted_sha256: require_hash(
+                                ss_no,
+                                "skrifa_swash_unhinted",
+                            )?,
                             ft_hinting_delta: delta(ft_hint, ft_no)?,
                             swash_hinting_delta: delta(sw_hint, sw_no)?,
+                            skrifa_swash_hinting_delta: delta(ss_hint, ss_no)?,
                             hinted_pair_delta: delta(ft_hint, sw_hint)?,
+                            skrifa_swash_hinted_pair_delta: delta(ft_hint, ss_hint)?,
                         })
                     };
                     match build() {
@@ -480,33 +503,47 @@ fn execute(dump_dir: Option<PathBuf>) -> i32 {
                 }
                 _ => None,
             };
-            let registered_hinted_delta =
+            let swash_hinted_pair_delta =
                 hinting_row.as_ref().and_then(|row| row.hinted_pair_delta);
+            let skrifa_swash_hinted_pair_delta = hinting_row
+                .as_ref()
+                .and_then(|row| row.skrifa_swash_hinted_pair_delta);
             if let Some(row) = hinting_row {
                 report.hinting.push(row);
             }
 
             // R1/AC2/AC3: identical hinting forms must be byte-equal. The
-            // hinted FreeType vs swash-hinted pair is allowed to differ only
-            // when the difference is registered in the hinting table; exact
-            // equality also passes. Every other verdict fails the case.
+            // hinted FreeType vs swash-hinted and FreeType vs skrifa-swash
+            // hinted pairs are allowed to differ only when the difference is
+            // registered in the hinting table; exact equality also passes.
+            // Every other verdict fails the case.
             for result in &report.pairs[pair_start..] {
-                let hinted_pair = match (&result.oracle_render, &result.candidate_render) {
-                    (Some(oracle), Some(candidate)) => {
-                        oracle.engine == "freetype"
+                let hinted_pair_delta = match (&result.oracle_render, &result.candidate_render) {
+                    (Some(oracle), Some(candidate))
+                        if oracle.engine == "freetype"
                             && oracle.hinting == "default-hinting"
                             && candidate.engine == "swash"
-                            && candidate.hinting == "hinting"
+                            && candidate.hinting == "hinting" =>
+                    {
+                        Some(swash_hinted_pair_delta)
                     }
-                    _ => false,
+                    (Some(oracle), Some(candidate))
+                        if oracle.engine == "freetype"
+                            && oracle.hinting == "default-hinting"
+                            && candidate.engine == "skrifa-swash"
+                            && candidate.hinting == "hinting" =>
+                    {
+                        Some(skrifa_swash_hinted_pair_delta)
+                    }
+                    _ => None,
                 };
-                let passed_pair = if hinted_pair {
+                let passed_pair = if let Some(registered_delta) = hinted_pair_delta {
                     match result.verdict {
                         "identical" => {
                             report.summary.hinted_pairs_registered += 1;
                             true
                         }
-                        "pixel_diff" if result.pixel_diff == registered_hinted_delta => {
+                        "pixel_diff" if result.pixel_diff == registered_delta => {
                             report.summary.hinted_pairs_registered += 1;
                             true
                         }
@@ -517,9 +554,10 @@ fn execute(dump_dir: Option<PathBuf>) -> i32 {
                     }
                 } else {
                     // 同形 hinting 对(freetype(no-hinting) vs swash(no-hinting)、
-                    // freetype(no-hinting) vs fontdue(native))只有逐字节 same-hinting
-                    // 的 identical 才通过;pixel_diff/placement_only/shape_mismatch/
-                    // render_error/identity_mismatch 一律 fail-closed。
+                    // freetype(no-hinting) vs fontdue(native)、freetype(no-hinting) vs
+                    // skrifa-swash(no-hinting))只有逐字节 same-hinting 的 identical
+                    // 才通过;pixel_diff/placement_only/shape_mismatch/render_error/
+                    // identity_mismatch 一律 fail-closed。
                     if result.verdict == "identical" {
                         true
                     } else {
