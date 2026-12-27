@@ -90,14 +90,15 @@ macro_rules! __decl_uv_e {
 // The (IDENT, "E…") column pair is byte-for-byte identical across
 // linux/darwin/freebsd/windows; only the middle `i32` value differs by design
 // (native `SystemErrno::$e as i32` on POSIX vs libuv-synthetic
-// `-bun_libuv_sys::UV_E*` on Windows / for codes the host OS lacks). Rather
+// `-crate::uv_synthetic::UV_E*` on POSIX for codes the host OS lacks /
+// `-bun_libuv_sys::UV_E*` on Windows). Rather
 // than re-list the rows 4×, the caller supplies a tiny *value-producer* macro
 // `$cb!($id, $e, $uv) -> i32-expr` and this forwards each row to the existing
 // `__decl_uv_e!` expander (consts + reverse `name()` fn).
 //
 // `$id`/`$e`/`$uv` are passed as **literal** tokens (never captured as
 // `:ident`), so the per-OS `$cb` can override individual rows by literal-token
-// match — e.g. `(CHARSET, $e:tt, $uv:tt) => { -::bun_libuv_sys::$uv }` — while
+// match — e.g. `(CHARSET, $e:tt, $uv:tt) => { -crate::uv_synthetic::$uv }` — while
 // a final `($i:tt, $e:tt, $uv:tt)` arm handles the native default. Row order
 // mirrors the original Zig `UV_E` struct (node_util_binding.zig).
 // ──────────────────────────────────────────────────────────────────────────
@@ -178,6 +179,38 @@ macro_rules! __uv_e_rows {
             NOEXEC         = $cb!(NOEXEC,         ENOEXEC,         UV_ENOEXEC)         => "ENOEXEC",
         }
     };
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// uv_synthetic — libuv synthetic errno literals used by the POSIX `uv_e` tables
+//
+// Raw signed `UV__E*` values from the vendored libuv header
+// `vendor/libuv/include/uv/errno.h` (fallback branch taken when the host OS
+// lacks a native errno; `bun_libuv_sys`'s non-Windows surface mirrored the
+// same seven literals at `src/libuv_sys/lib.rs:36-49`). Defined locally so the
+// POSIX build of `bun_errno` does not activate the Windows-only
+// `bun_libuv_sys` crate (PRD-REQ-PURE-010).
+// ──────────────────────────────────────────────────────────────────────────
+#[cfg(not(windows))]
+#[allow(dead_code)] // each POSIX target's uv_e table consumes a subset
+pub(crate) mod uv_synthetic {
+    /// `UV__ECHARSET` — uv/errno.h:116 (`#define UV__ECHARSET (-4080)`).
+    pub(crate) const UV_ECHARSET: i32 = -4080;
+    /// `UV__ENONET` — uv/errno.h:260 (`#define UV__ENONET (-4056)`).
+    pub(crate) const UV_ENONET: i32 = -4056;
+    /// `UV__ENOTSUP` — uv/errno.h:302 (`#define UV__ENOTSUP (-4049)`).
+    pub(crate) const UV_ENOTSUP: i32 = -4049;
+    /// `UV__EREMOTEIO` — uv/errno.h:426 (`#define UV__EREMOTEIO (-4030)`).
+    pub(crate) const UV_EREMOTEIO: i32 = -4030;
+    /// `UV__EFTYPE` — uv/errno.h:438 (`#define UV__EFTYPE (-4028)`).
+    pub(crate) const UV_EFTYPE: i32 = -4028;
+    /// `UV__ENODATA` — uv/errno.h:468 (`#define UV__ENODATA (-4024)`).
+    /// libuv's FreeBSD-only branch (uv/errno.h:466) is `-9919`; `bun_libuv_sys`
+    /// surfaced the platform-uniform `-4024` on every POSIX target, and this
+    /// table preserves that exact pre-existing value.
+    pub(crate) const UV_ENODATA: i32 = -4024;
+    /// `UV__EUNATCH` — uv/errno.h:474 (`#define UV__EUNATCH (-4023)`).
+    pub(crate) const UV_EUNATCH: i32 = -4023;
 }
 
 #[cfg(target_os = "macos")]
@@ -507,5 +540,24 @@ mod errno_name_tests {
             Some("Resource deadlock avoided")
         );
         assert_eq!(coreutils_error_map::get(0), None);
+    }
+}
+
+#[cfg(all(test, not(windows)))]
+mod uv_synthetic_tests {
+    use super::uv_synthetic;
+
+    /// Each localized constant must equal the raw `UV__E*` literal documented
+    /// in `vendor/libuv/include/uv/errno.h` (the source lines cited on the
+    /// constants themselves).
+    #[test]
+    fn uv_synthetic_matches_libuv_errno_h() {
+        assert_eq!(uv_synthetic::UV_ECHARSET, -4080); // uv/errno.h:116
+        assert_eq!(uv_synthetic::UV_ENONET, -4056); // uv/errno.h:260
+        assert_eq!(uv_synthetic::UV_ENOTSUP, -4049); // uv/errno.h:302
+        assert_eq!(uv_synthetic::UV_EREMOTEIO, -4030); // uv/errno.h:426
+        assert_eq!(uv_synthetic::UV_EFTYPE, -4028); // uv/errno.h:438
+        assert_eq!(uv_synthetic::UV_ENODATA, -4024); // uv/errno.h:468
+        assert_eq!(uv_synthetic::UV_EUNATCH, -4023); // uv/errno.h:474
     }
 }

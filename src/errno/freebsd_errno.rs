@@ -5,7 +5,15 @@ pub use crate::posix::mode_t as Mode;
 
 #[repr(u16)]
 #[derive(
-    Copy, Clone, Eq, PartialEq, Hash, Debug, strum::IntoStaticStr, strum::EnumString, strum::FromRepr,
+    Copy,
+    Clone,
+    Eq,
+    PartialEq,
+    Hash,
+    Debug,
+    strum::IntoStaticStr,
+    strum::EnumString,
+    strum::FromRepr,
     enum_map::Enum,
 )]
 pub enum SystemErrno {
@@ -126,22 +134,22 @@ pub mod uv_e {
     // FreeBSD lacks (ECHARSET / ENONET / ENOTSUP / EREMOTEIO / ENODATA / EUNATCH).
     macro_rules! __v {
         (CHARSET,  $e:tt, $uv:tt) => {
-            -::bun_libuv_sys::$uv
+            -crate::uv_synthetic::$uv
         };
         (NONET,    $e:tt, $uv:tt) => {
-            -::bun_libuv_sys::$uv
+            -crate::uv_synthetic::$uv
         };
         (NOTSUP,   $e:tt, $uv:tt) => {
-            -::bun_libuv_sys::$uv
+            -crate::uv_synthetic::$uv
         };
         (REMOTEIO, $e:tt, $uv:tt) => {
-            -::bun_libuv_sys::$uv
+            -crate::uv_synthetic::$uv
         };
         (NODATA,   $e:tt, $uv:tt) => {
-            -::bun_libuv_sys::$uv
+            -crate::uv_synthetic::$uv
         };
         (UNATCH,   $e:tt, $uv:tt) => {
-            -::bun_libuv_sys::$uv
+            -crate::uv_synthetic::$uv
         };
         ($i:tt,    $e:tt, $uv:tt) => {
             super::SystemErrno::$e as i32

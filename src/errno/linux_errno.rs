@@ -5,7 +5,15 @@ pub use crate::posix::mode_t as Mode;
 
 #[repr(u16)]
 #[derive(
-    Copy, Clone, Eq, PartialEq, Hash, Debug, strum::IntoStaticStr, strum::EnumString, strum::FromRepr,
+    Copy,
+    Clone,
+    Eq,
+    PartialEq,
+    Hash,
+    Debug,
+    strum::IntoStaticStr,
+    strum::EnumString,
+    strum::FromRepr,
     enum_map::Enum,
 )]
 pub enum SystemErrno {
@@ -165,10 +173,10 @@ pub mod uv_e {
     // Linux lacks (no kernel ECHARSET / EFTYPE).
     macro_rules! __v {
         (CHARSET, $e:tt, $uv:tt) => {
-            -::bun_libuv_sys::$uv
+            -crate::uv_synthetic::$uv
         };
         (FTYPE,   $e:tt, $uv:tt) => {
-            -::bun_libuv_sys::$uv
+            -crate::uv_synthetic::$uv
         };
         ($i:tt,   $e:tt, $uv:tt) => {
             super::SystemErrno::$e as i32
