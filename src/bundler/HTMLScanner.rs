@@ -1,13 +1,14 @@
+// @trace REQ-PURE-008 [level:library] [entity:HtmlRewriter,HtmlRewriterConfig]
 use bun_alloc::AstAlloc;
 use bun_alloc::AstBox;
 use bun_alloc::core_alloc::{AllocVec, Global};
 use bun_ast::{ImportKind, ImportRecord, ImportRecordFlags, ImportRecordTag, Index as AstIndex};
 use bun_ast::{Loc, Log, Range, Source};
 use bun_core::Error;
-use bun_lolhtml_sys::lol_html as lol;
 use bun_paths::fs::Path as FsPath;
 use bun_paths::{platform, resolve_path};
 use bun_sys as sys;
+use lol_html as lol;
 
 use crate::bun_fs as fs;
 
@@ -326,14 +327,12 @@ impl<T: HTMLProcessorHandler, const VISIT_DOCUMENT_TAGS: bool>
                 }
                 Ok(())
             };
-            settings = settings.append_element_content_handler(lol::element!(selector_str, handler));
+            settings =
+                settings.append_element_content_handler(lol::element!(selector_str, handler));
         }
 
         if VISIT_DOCUMENT_TAGS {
-            for (i, tag) in [b"body" as &[u8], b"head", b"html"]
-                .into_iter()
-                .enumerate()
-            {
+            for (i, tag) in [b"body" as &[u8], b"head", b"html"].into_iter().enumerate() {
                 let tag_str = std::str::from_utf8(tag).unwrap_or("");
                 let which = i as u8;
                 let handler = move |element: &mut lol::html_content::Element| {
@@ -379,3 +378,35 @@ impl<T: HTMLProcessorHandler, const VISIT_DOCUMENT_TAGS: bool>
 }
 
 // ported from: src/bundler/HTMLScanner.zig
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // @trace REQ-PURE-008
+    #[test]
+    fn scan_collects_html_imports() {
+        let mut log = Log::default();
+        let source = Source::init_path_string(b"index.html", b"");
+        let mut scanner = HTMLScanner::init(&mut log, &source);
+
+        scanner
+            .scan(b"<script src=\"./entry.js\"></script><link rel=\"stylesheet\" href=\"./style.css\"><img src=\"./logo.png\"><script src=\"\"></script>")
+            .expect("scan HTML imports");
+
+        let imports: Vec<_> = scanner
+            .import_records
+            .iter()
+            .map(|record| (record.path.text(), record.kind))
+            .collect();
+        assert_eq!(
+            imports,
+            [
+                (b"./entry.js".as_slice(), ImportKind::Stmt),
+                (b"./style.css".as_slice(), ImportKind::At),
+                (b"./logo.png".as_slice(), ImportKind::Url),
+            ]
+        );
+        assert_eq!(scanner.log.errors, 0);
+    }
+}

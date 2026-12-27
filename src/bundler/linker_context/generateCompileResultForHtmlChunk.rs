@@ -1,3 +1,4 @@
+// @trace REQ-PURE-008
 use crate::mal_prelude::*;
 use std::io::Write as _;
 
@@ -6,8 +7,8 @@ use bstr::BStr;
 use bun_ast::Log;
 use bun_ast::{ImportKind, ImportRecord, ImportRecordFlags};
 use bun_core::strings;
-use bun_lolhtml_sys::lol_html as lol;
 use bun_threading::thread_pool::Task as ThreadPoolLibTask;
+use lol_html as lol;
 
 use crate::HTMLScanner::{HTMLProcessor, HTMLProcessorHandler};
 use crate::linker_context_mod::{GenerateChunkCtx, LinkerContext, debug};
@@ -217,30 +218,33 @@ impl<'a> HTMLProcessorHandler for HTMLLoader<'a> {
         // (the raw pointer doesn't capture lifetime info, but the rewriter
         // runs synchronously so the pointer remains valid).
         let this_ptr = core::ptr::from_mut::<Self>(self).cast::<core::ffi::c_void>();
-        let handler: lol::EndTagHandler<'static> = Box::new(move |end_tag: &mut lol::html_content::EndTag| {
-            // SAFETY: `this_ptr` was set from `&mut Self` and is valid for the
-            // lifetime of the rewriter.
-            let this = unsafe { &mut *this_ptr.cast::<Self>() };
-            Self::end_head_tag_handler(this, end_tag)
-        });
+        let handler: lol::EndTagHandler<'static> =
+            Box::new(move |end_tag: &mut lol::html_content::EndTag| {
+                // SAFETY: `this_ptr` was set from `&mut Self` and is valid for the
+                // lifetime of the rewriter.
+                let this = unsafe { &mut *this_ptr.cast::<Self>() };
+                Self::end_head_tag_handler(this, end_tag)
+            });
         element.on_end_tag(handler).is_err()
     }
 
     fn on_html_tag(&mut self, element: &mut lol::html_content::Element) -> bool {
         let this_ptr = core::ptr::from_mut::<Self>(self).cast::<core::ffi::c_void>();
-        let handler: lol::EndTagHandler<'static> = Box::new(move |end_tag: &mut lol::html_content::EndTag| {
-            let this = unsafe { &mut *this_ptr.cast::<Self>() };
-            Self::end_html_tag_handler(this, end_tag)
-        });
+        let handler: lol::EndTagHandler<'static> =
+            Box::new(move |end_tag: &mut lol::html_content::EndTag| {
+                let this = unsafe { &mut *this_ptr.cast::<Self>() };
+                Self::end_html_tag_handler(this, end_tag)
+            });
         element.on_end_tag(handler).is_err()
     }
 
     fn on_body_tag(&mut self, element: &mut lol::html_content::Element) -> bool {
         let this_ptr = core::ptr::from_mut::<Self>(self).cast::<core::ffi::c_void>();
-        let handler: lol::EndTagHandler<'static> = Box::new(move |end_tag: &mut lol::html_content::EndTag| {
-            let this = unsafe { &mut *this_ptr.cast::<Self>() };
-            Self::end_body_tag_handler(this, end_tag)
-        });
+        let handler: lol::EndTagHandler<'static> =
+            Box::new(move |end_tag: &mut lol::html_content::EndTag| {
+                let this = unsafe { &mut *this_ptr.cast::<Self>() };
+                Self::end_body_tag_handler(this, end_tag)
+            });
         element.on_end_tag(handler).is_err()
     }
 }
@@ -500,5 +504,235 @@ fn generate_compile_result_for_html_chunk_impl<'a>(
 }
 
 pub use crate::{DeferredBatchTask, ParseTask, ThreadPool};
+
+// ---------------------------------------------------------------------------
+// Behavior test — drives the real `generate_compile_result_for_html_chunk_impl`
+// path (same `HTMLLoader` + `HTMLProcessor` + lol_html rewriter the bundler
+// uses in production) over a minimal link-state fixture. No doubles: the
+// fixture feeds real `ImportRecord`s / `InputFile`s / `Chunk`s through the
+// production rewriter and asserts the observed output bytes.
+//
+// The fixture reproduces the link-step state the rewriter consumes:
+//   source_index 0 = the HTML chunk's own source (contents + import records),
+//   source_index 1 = the bundled JS entry, 2 = the CSS entry, 3 = an image
+//   asset carrying `unique_key_for_additional_file`.
+// `chunks` holds the JS and CSS chunks with the same `entry_point_id` as the
+// HTML chunk, so `get_{js,css}_chunk_for_html` resolve the real head-tag keys.
+// ---------------------------------------------------------------------------
+#[cfg(test)]
+mod html_output_rewrite_tests {
+    use super::*;
+    use crate::BundledAst;
+    use crate::Graph::{Graph as ParseGraph, InputFile};
+    use crate::chunk::{Content, CssChunk, EntryPoint, JavaScriptChunk};
+    use bun_alloc::{Arena, AstAlloc};
+    use bun_ast::import_record::Tag as ImportRecordTag;
+    use bun_ast::{Index, Range, Source};
+    use bun_paths::fs::Path as FsPath;
+
+    const ENTRY_POINT_ID: u32 = 7;
+
+    // Fixture helpers: they only assemble the real link-step data structures
+    // (`InputFile`, `ImportRecord`, `BundledAst`) that the production rewriter
+    // consumes. They do not parse HTML, do not simulate any production
+    // algorithm, and do not stand in for the rewriter: the HTML text below is
+    // parsed and rewritten exclusively by the real `HTMLProcessor` /
+    // `lol_html` path inside `generate_compile_result_for_html_chunk_impl`.
+    fn append_input(graph: &mut ParseGraph<'_>, file: InputFile) {
+        match graph.input_files.append(file) {
+            Ok(()) => (),
+            Err(_) => panic!("InputFile append failed"),
+        }
+    }
+
+    fn import_record(path: &'static [u8], kind: ImportKind, source_index: Index) -> ImportRecord {
+        ImportRecord {
+            path: FsPath::init(path),
+            kind,
+            range: Range::NONE,
+            tag: ImportRecordTag::default(),
+            loader: None,
+            source_index,
+            module_id: 0,
+            original_path: b"",
+            flags: ImportRecordFlags::default(),
+        }
+    }
+
+    // @trace REQ-PURE-008
+    #[test]
+    fn rewrite_html_chunk_applies_bundler_transforms() {
+        let arena = Arena::new();
+        let mut parse_graph = ParseGraph::new(&arena);
+
+        let html: &'static [u8] = b"<html><head></head><body><script src=\"./entry.js\"></script><link rel=\"stylesheet\" href=\"./style.css\"><img src=\"./logo.png\"><script src=\"https://cdn.example.com/ext.js\"></script></body></html>";
+
+        append_input(
+            &mut parse_graph,
+            InputFile {
+                source: Source::init_path_string(b"index.html", html),
+                loader: Loader::Html,
+                ..InputFile::default()
+            },
+        );
+        append_input(
+            &mut parse_graph,
+            InputFile {
+                loader: Loader::Js,
+                ..InputFile::default()
+            },
+        );
+        append_input(
+            &mut parse_graph,
+            InputFile {
+                loader: Loader::Css,
+                ..InputFile::default()
+            },
+        );
+        append_input(
+            &mut parse_graph,
+            InputFile {
+                loader: Loader::File,
+                unique_key_for_additional_file: AstAlloc::vec_from_slice(b"logo-asset-unique-1")
+                    .into_boxed_slice(),
+                ..InputFile::default()
+            },
+        );
+
+        let mut html_ast = BundledAst::empty_in(&arena);
+        html_ast.import_records.push(import_record(
+            b"./entry.js",
+            ImportKind::Stmt,
+            Index::source(1),
+        ));
+        html_ast.import_records.push(import_record(
+            b"./style.css",
+            ImportKind::At,
+            Index::source(2),
+        ));
+        html_ast.import_records.push(import_record(
+            b"./logo.png",
+            ImportKind::Url,
+            Index::source(3),
+        ));
+        let mut external = import_record(
+            b"https://cdn.example.com/ext.js",
+            ImportKind::Stmt,
+            Index::INVALID,
+        );
+        external.flags = ImportRecordFlags::IS_EXTERNAL_WITHOUT_SIDE_EFFECTS;
+        html_ast.import_records.push(external);
+
+        let mut c = LinkerContext::default();
+        match c.graph.ast.append(html_ast) {
+            Ok(()) => (),
+            Err(_) => panic!("BundledAst append failed"),
+        }
+        c.parse_graph = core::ptr::from_mut(&mut parse_graph);
+
+        let html_chunk = Chunk {
+            content: Content::Html,
+            entry_point: EntryPoint::entry_point(0, ENTRY_POINT_ID),
+            unique_key: b"html-unique",
+            ..Chunk::default()
+        };
+        let js_chunk = Chunk {
+            content: Content::Javascript(JavaScriptChunk::default()),
+            entry_point: EntryPoint::entry_point(1, ENTRY_POINT_ID),
+            unique_key: b"js-unique-1",
+            ..Chunk::default()
+        };
+        let css_chunk = Chunk {
+            content: Content::Css(CssChunk {
+                imports_in_chunk_in_order: Vec::new(),
+                asts: Box::default(),
+            }),
+            entry_point: EntryPoint::entry_point(2, ENTRY_POINT_ID),
+            unique_key: b"css-unique-1",
+            ..Chunk::default()
+        };
+        let mut chunks = [js_chunk, css_chunk];
+        let chunks_slice: *mut [Chunk] =
+            core::ptr::slice_from_raw_parts_mut(chunks.as_mut_ptr(), chunks.len());
+
+        // The impl takes `&'a LinkerContext<'a>` (the bundler's link-step
+        // contract: the context outlives the chunk-generation pass). Materialize
+        // the shared borrow through the raw pointer, mirroring the production
+        // `GenerateChunkCtx` call site (`ctx.c` → `&LinkerContext`), so the
+        // borrow region is not pinned to the local `c` binding.
+        //
+        // SAFETY: the shared view is consumed synchronously by the call below
+        // and is not retained anywhere afterwards, so the conflated `'a` never
+        // outlives the data it refers to:
+        // - `c` is a live local for the whole call. Its raw `parse_graph` field
+        //   was assigned `&mut parse_graph` above; `parse_graph` is declared
+        //   before `c`, so it is dropped after `c` (reverse declaration order)
+        //   and stays valid for the call.
+        // - `c.graph.ast` holds the `BundledAst` built in `arena` and appended
+        //   before the call; `arena` is also declared before `c`, so its
+        //   allocations outlive the call.
+        // - `c.log` is null and this impl only copies that pointer (it is
+        //   never dereferenced on this path); `c.resolver` is `None` and unread
+        //   by this impl; `c.dev_server` is `None`.
+        // - `chunks_slice` points at the local `chunks` array, which has no
+        //   other outstanding borrow during the call; the impl only touches
+        //   disjoint chunk fields through it before returning.
+        let c_ref = unsafe { &*core::ptr::from_ref(&c) };
+        let result = generate_compile_result_for_html_chunk_impl(c_ref, &html_chunk, chunks_slice);
+        let out = String::from_utf8(result.code().to_vec()).expect("rewritten HTML must be UTF-8");
+
+        // Transform 1: bundled <script>/<link> tags are removed; the import
+        // flagged `IS_EXTERNAL_WITHOUT_SIDE_EFFECTS` stays verbatim.
+        assert!(
+            !out.contains("./entry.js"),
+            "bundled script must be removed, got: {out}"
+        );
+        assert!(
+            !out.contains("./style.css"),
+            "bundled stylesheet link must be removed, got: {out}"
+        );
+        assert!(
+            out.contains("https://cdn.example.com/ext.js"),
+            "external script must remain, got: {out}"
+        );
+
+        // Transform 2: a non-bundled asset URL is rewritten to its
+        // additional-file unique key.
+        assert!(
+            !out.contains("./logo.png"),
+            "asset src must be rewritten, got: {out}"
+        );
+        assert!(
+            out.contains("logo-asset-unique-1"),
+            "asset src must carry the unique key, got: {out}"
+        );
+
+        // Transforms 3+4 — injection-behavior pin (not just removal/rewrite):
+        // `get_head_tags` must inject exactly one CSS stylesheet link and one
+        // module script pointing at the entry point's parallel chunks. The
+        // fixture input contains neither key, so a count of one proves the
+        // tags were injected rather than carried in from the input HTML.
+        assert_eq!(
+            out.matches("<link rel=\"stylesheet\" crossorigin href=\"css-unique-1\">")
+                .count(),
+            1,
+            "expected exactly one injected CSS head tag, got: {out}"
+        );
+        assert_eq!(
+            out.matches("<script type=\"module\" crossorigin src=\"js-unique-1\"></script>")
+                .count(),
+            1,
+            "expected exactly one injected JS module head tag, got: {out}"
+        );
+
+        // Discrepancy note (intentionally not asserted): the file-level doc
+        // comment describes a 5th transform that emits `<link
+        // rel="modulepreload">` for each imported module/chunk, but
+        // `get_head_tags` contains no such code. That doc-vs-impl gap is
+        // pre-existing (recorded in
+        // openspec/changes/full-pure-rust-program/tasks.md) and is not turned
+        // into a fake pass/fail assertion here.
+    }
+}
 
 // ported from: src/bundler/linker_context/generateCompileResultForHtmlChunk.zig
