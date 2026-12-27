@@ -7,15 +7,14 @@
 // Coverage: all three bun:sqlite binding forms (variadic / array / named with
 // implicit sigil), NULL/blob/bool/float values, prepared-statement reuse, the
 // one-shot db.query/db.run forms, explicit binding errors, and an independent
-// cross-check of the persisted rows through a direct rusqlite connection
-// (same SQLite C library the sqlite3 CLI uses — external-truth comparison).
+// cross-check of the persisted rows by reopening the file through the turso
+// sync driver (G2: turso self-read replaces the direct rusqlite oracle).
 
 use bao_engine::context::JsContext;
 #[path = "common/mod.rs"]
 mod common;
 
 use common::eval_string_dbg as eval_string;
-
 
 #[test]
 fn test_bun_sqlite_parameter_binding_forms() {
@@ -172,26 +171,74 @@ fn test_bun_sqlite_parameter_binding_forms() {
         results
     );
 
-    // ── Independent cross-check: read the same file through a direct
-    // rusqlite connection (the SQLite C library the sqlite3 CLI uses) and
-    // verify the JS-written rows persist byte-exact.
-    let conn = rusqlite::Connection::open(&db_path).expect("open db for cross-check");
-    let (name, score, flags, blob): (String, f64, i64, Option<Vec<u8>>) = conn
-        .query_row(
-            "SELECT name, score, flags, data FROM t WHERE name = 'alice'",
-            [],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
-        )
-        .expect("query alice row");
-    assert_eq!(name, "alice");
-    assert_eq!(score, 91.5);
-    assert_eq!(flags, 7);
-    assert_eq!(blob.as_deref(), Some(&[1u8, 2, 3][..]));
+    // ── Independent cross-check: reopen the persisted file through the turso
+    // sync driver (G2: turso self-read replaces the direct rusqlite oracle)
+    // and verify the JS-written rows persist byte-exact.
+    {
+        let db =
+            turso_sdk_kit::rsapi::TursoDatabase::new(turso_sdk_kit::rsapi::TursoDatabaseConfig {
+                path: db_path_str.clone(),
+                experimental_features: None,
+                async_io: false,
+                encryption: None,
+                vfs: turso_sdk_kit::IoBackend::Default,
+                io: None,
+                db_file: None,
+                page_codec: None,
+                open_flags: Default::default(),
+            });
+        let io_result = db.open().expect("open db for cross-check");
+        assert!(!io_result.is_io(), "sync open must not return IO");
+        let conn = db.connect().expect("connect db for cross-check");
+        let mut stmt = conn
+            .prepare_single("SELECT name, score, flags, data FROM t WHERE name = 'alice'")
+            .expect("prepare alice row");
+        match stmt.step(None).expect("step alice row") {
+            turso_sdk_kit::rsapi::TursoStatusCode::Row => {
+                let name = stmt
+                    .row_value(0)
+                    .expect("name")
+                    .to_text()
+                    .unwrap_or("")
+                    .to_string();
+                let score = match stmt.row_value(1).expect("score") {
+                    turso_sdk_kit::rsapi::Value::Numeric(turso_sdk_kit::rsapi::Numeric::Float(
+                        f,
+                    )) => f64::from(f),
+                    turso_sdk_kit::rsapi::Value::Numeric(
+                        turso_sdk_kit::rsapi::Numeric::Integer(i),
+                    ) => i as f64,
+                    other => panic!("expected numeric score, got {other:?}"),
+                };
+                let flags = stmt.row_value(2).expect("flags").as_int().unwrap_or(-1);
+                let blob = stmt
+                    .row_value(3)
+                    .expect("blob")
+                    .to_blob()
+                    .map(|b| b.to_vec());
+                assert_eq!(name, "alice");
+                assert_eq!(score, 91.5);
+                assert_eq!(flags, 7);
+                assert_eq!(blob.as_deref(), Some(&[1u8, 2, 3][..]));
+            }
+            other => panic!("expected alice row, got {other:?}"),
+        }
 
-    let count: i64 = conn
-        .query_row("SELECT COUNT(*) FROM t", [], |row| row.get(0))
-        .expect("count rows");
-    assert_eq!(count, 3, "alice + bob + boolrow");
+        let mut count_stmt = conn
+            .prepare_single("SELECT COUNT(*) FROM t")
+            .expect("prepare count rows");
+        match count_stmt.step(None).expect("step count rows") {
+            turso_sdk_kit::rsapi::TursoStatusCode::Row => {
+                let count = count_stmt
+                    .row_value(0)
+                    .expect("count")
+                    .as_int()
+                    .unwrap_or(-1);
+                assert_eq!(count, 3, "alice + bob + boolrow");
+            }
+            other => panic!("expected count row, got {other:?}"),
+        }
+    }
 
     let _ = std::fs::remove_file(&db_path);
     bun_runtime::shutdown_thread_sm();

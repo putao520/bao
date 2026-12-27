@@ -5,7 +5,6 @@
 // The old implementation returned the path STRING synchronously (callers
 // doing .then got a function-less string) and threw synchronously on failure.
 
-
 use bao_engine::context::JsContext;
 #[path = "common/mod.rs"]
 mod common;
@@ -15,7 +14,6 @@ use common::drive_event_loop;
 fn eval_string(ctx: &mut JsContext, source: &str) -> String {
     common::eval_string_dbg_named(ctx, source, "<sqlite-backup>")
 }
-
 
 fn escape_path(p: &str) -> String {
     p.replace('\\', "\\\\").replace('"', "\\\"")
@@ -106,15 +104,46 @@ if (p2) {{
         fail
     );
 
-    // External truth: the snapshot file exists on disk and is a real SQLite
-    // database carrying the row (read through a direct rusqlite connection).
+    // External truth: the snapshot file exists on disk and carries the row.
+    // Cross-read through the turso sync driver (G2: turso self-read replaces
+    // the direct rusqlite oracle) plus the SQLite format header check.
     assert!(backup_path.exists(), "snapshot file must exist");
     {
-        let conn = rusqlite::Connection::open(&backup_path).expect("open snapshot");
-        let v: String = conn
-            .query_row("SELECT v FROM t ORDER BY id LIMIT 1", [], |row| row.get(0))
-            .expect("query snapshot");
-        assert_eq!(v, "before-backup", "snapshot must carry the source rows");
+        let header = std::fs::read(&backup_path).expect("read snapshot header");
+        assert!(
+            header.len() >= 16 && &header[..16] == b"SQLite format 3\0",
+            "snapshot must start with the SQLite database format header"
+        );
+        let db =
+            turso_sdk_kit::rsapi::TursoDatabase::new(turso_sdk_kit::rsapi::TursoDatabaseConfig {
+                path: backup_path.to_string_lossy().to_string(),
+                experimental_features: None,
+                async_io: false,
+                encryption: None,
+                vfs: turso_sdk_kit::IoBackend::Default,
+                io: None,
+                db_file: None,
+                page_codec: None,
+                open_flags: Default::default(),
+            });
+        let io_result = db.open().expect("open snapshot");
+        assert!(!io_result.is_io(), "sync open must not return IO");
+        let conn = db.connect().expect("connect snapshot");
+        let mut stmt = conn
+            .prepare_single("SELECT v FROM t ORDER BY id LIMIT 1")
+            .expect("prepare snapshot query");
+        match stmt.step(None).expect("step snapshot query") {
+            turso_sdk_kit::rsapi::TursoStatusCode::Row => {
+                let v = stmt
+                    .row_value(0)
+                    .expect("snapshot row value")
+                    .to_text()
+                    .unwrap_or("")
+                    .to_string();
+                assert_eq!(v, "before-backup", "snapshot must carry the source rows");
+            }
+            other => panic!("expected snapshot row, got {other:?}"),
+        }
     }
 
     let _ = std::fs::remove_file(&db_path);

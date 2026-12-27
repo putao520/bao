@@ -48,6 +48,13 @@ rustix.workspace = true
 # EventKind→Node 名翻译)保留在 node_fs.rs。
 notify = { workspace = true }
 rusqlite = { version = "0.43", features = ["bundled"] }
+turso_sdk_kit = "0.9.0-pre.9"
+# REQ-PURE-012 (3.4 farm face): branches 0.4.6 (turso_core 0.9.0-pre.10, pulled
+# with default-features=false) uses the removed core::intrinsics::abort under the
+# 1.101-nightly toolchain (branches_nightly cfg). Enabling branches' std feature
+# via cargo feature union routes abort to std::process::abort instead — same
+# SIGABRT behavior on a std crate.
+branches = { version = "0.4.6", features = ["std"] }
 libffi = "5"
 serde_json = "1"
 dashmap.workspace = true

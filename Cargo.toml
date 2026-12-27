@@ -81,7 +81,6 @@ members = [
     "src/output",
     "src/transpiler",
     "src/lsquic_sys",
-    "src/lolhtml_sys",
     # ── mozjs build-face unification (2026-09-21, user ruling: one universe
     # only): the former vendor/mozjs workspace root is absorbed — these five
     # crates are now members of THIS workspace. Single lockfile, single
@@ -238,7 +237,6 @@ bun_which = { path = "src/which", version = "0.2.0" }
 bun_transpiler = { path = "src/transpiler", version = "0.2.0" }
 
 bun_jsc_macros = { path = "src/jsc_macros", version = "0.1.0" }
-bun_lolhtml_sys = { path = "src/lolhtml_sys", version = "0.2.0" }
 bun_boringssl = { path = "src/boringssl", version = "0.2.4" }
 bun_boringssl_sys = { path = "src/boringssl_sys", version = "0.3.0" }
 bun_lsquic_sys = { path = "src/lsquic_sys", version = "0.1.13" }

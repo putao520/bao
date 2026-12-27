@@ -3,10 +3,16 @@
 //
 // Architecture: Native pointers stored in JS object reserved slot 0
 // via PrivateValue. Uses JS_InitClass for proper constructor/prototype chain.
+//
+// REQ-PURE-012 (W3 SQL PoC / 3.4): execution layer drives turso_sdk_kit::rsapi
+// directly with async_io=false (synchronous blocking driver). The rusqlite
+// dependency is retained until the libsqlite3-sys retirement wave (G2); both
+// test suites now cross-read snapshots through turso plus the format header.
 
 use ::std::cell::RefCell;
 use ::std::ptr::NonNull;
 use ::std::result::Result;
+use ::std::sync::Arc;
 use bun_core::ZBox;
 
 use mozjs::glue::JS_GetReservedSlot;
@@ -18,7 +24,11 @@ use mozjs::jsval::{
 use mozjs::rooted;
 use mozjs::rust::wrappers2 as w2;
 
-use rusqlite::Connection;
+use turso_sdk_kit::IoBackend;
+use turso_sdk_kit::rsapi::{
+    Numeric, TursoConnection, TursoDatabase, TursoDatabaseConfig, TursoStatement, TursoStatusCode,
+    Value as TursoValue,
+};
 
 use crate::require::cache_builtin;
 
@@ -49,42 +59,99 @@ static STATEMENT_CLASS: JSClass = JSClass {
 
 // ── Rust data types ──
 
-/// Opaque handle wrapping a rusqlite::Connection.
+/// Opaque handle wrapping a turso connection.
+/// The `TursoDatabase` handle must outlive the connection: it is kept in
+/// `_db` so dropping the last connection does not unmap the database pages.
 pub struct SqliteDatabase {
-    conn: RefCell<Option<Connection>>,
+    conn: RefCell<Option<Arc<TursoConnection>>>,
+    /// Kept alive for the duration of `conn`.
+    _db: RefCell<Option<Arc<TursoDatabase>>>,
 }
 
 impl SqliteDatabase {
     pub fn new(path: &str) -> Result<Self, String> {
-        let conn = if path == ":memory:" {
-            Connection::open_in_memory().map_err(|e| e.to_string())?
-        } else {
-            Connection::open(path).map_err(|e| e.to_string())?
+        let config = TursoDatabaseConfig {
+            path: path.to_string(),
+            experimental_features: None,
+            async_io: false,
+            encryption: None,
+            vfs: IoBackend::Default,
+            io: None,
+            db_file: None,
+            page_codec: None,
+            open_flags: Default::default(),
         };
+        let db = TursoDatabase::new(config);
+        // open() is synchronous when async_io=false (IOResult::Done).
+        match db.open() {
+            Ok(io_result) => {
+                if io_result.is_io() {
+                    return Err("turso open returned IO in synchronous mode".to_string());
+                }
+            }
+            Err(e) => return Err(e.to_string()),
+        }
+        let conn = db.connect().map_err(|e| e.to_string())?;
         Ok(Self {
             conn: RefCell::new(Some(conn)),
+            _db: RefCell::new(Some(db)),
         })
     }
 
     pub fn exec(&self, sql: &str) -> Result<(), String> {
         let borrow = self.conn.borrow();
         let conn = borrow.as_ref().ok_or("Database is closed")?;
-        conn.execute_batch(sql).map_err(|e| e.to_string())
+        self.exec_prepared(conn, sql)
+    }
+
+    /// Run one or more statements to completion (G3: no rsapi execute_batch;
+    /// loop prepare_first → execute per statement).
+    fn exec_prepared(&self, conn: &Arc<TursoConnection>, sql: &str) -> Result<(), String> {
+        let mut rest = sql;
+        while let Some((mut stmt, offset)) = conn.prepare_first(rest).map_err(|e| e.to_string())? {
+            let res = stmt.execute(None).map_err(|e| e.to_string())?;
+            if res.status != TursoStatusCode::Done {
+                return Err(format!("unexpected turso status: {:?}", res.status));
+            }
+            rest = &rest[offset..];
+        }
+        Ok(())
     }
 
     pub fn run(&self, sql: &str) -> Result<RunResult, String> {
         let borrow = self.conn.borrow();
         let conn = borrow.as_ref().ok_or("Database is closed")?;
-        conn.execute_batch(sql).map_err(|e| e.to_string())?;
+        // G1: no connection-level `changes()`. Track rows_changed per statement
+        // from TursoExecutionResult; for a multi-statement script take the last
+        // statement's count (matches sqlite3_changes semantics).
+        let mut rest = sql;
+        let mut rows_changed: u64 = 0;
+        let mut executed_any = false;
+        while let Some((mut stmt, offset)) = conn.prepare_first(rest).map_err(|e| e.to_string())? {
+            let res = stmt.execute(None).map_err(|e| e.to_string())?;
+            if res.status != TursoStatusCode::Done {
+                return Err(format!("unexpected turso status: {:?}", res.status));
+            }
+            rows_changed = res.rows_changed;
+            executed_any = true;
+            rest = &rest[offset..];
+        }
+        if !executed_any {
+            return Ok(RunResult {
+                changes: 0,
+                last_insert_rowid: conn.last_insert_rowid(),
+            });
+        }
         Ok(RunResult {
-            changes: conn.changes(),
+            changes: rows_changed,
             last_insert_rowid: conn.last_insert_rowid(),
         })
     }
 
     pub fn close(&self) -> Result<(), String> {
         let mut borrow = self.conn.borrow_mut();
-        borrow.take().ok_or("Database already closed")?;
+        let conn = borrow.take().ok_or("Database already closed")?;
+        conn.close().map_err(|e| e.to_string())?;
         Ok(())
     }
 
@@ -95,15 +162,14 @@ impl SqliteDatabase {
     pub fn in_transaction(&self) -> bool {
         let borrow = self.conn.borrow();
         match borrow.as_ref() {
-            Some(conn) => !conn.is_autocommit(),
+            Some(conn) => !conn.get_auto_commit(),
             None => false,
         }
     }
 
     /// Serialize the whole database to bytes — a real SQLite snapshot via
-    /// `VACUUM INTO` (SQLite's own consistent-snapshot machinery), read back
-    /// from the temp target and the temp file removed. The produced bytes are
-    /// a valid, standalone database file.
+    /// `VACUUM INTO`, read back from the temp target and the temp file removed.
+    /// The produced bytes are a valid, standalone database file.
     pub fn serialize_bytes(&self) -> Result<Vec<u8>, String> {
         use ::std::sync::atomic::{AtomicU64, Ordering};
         static SERIALIZE_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -116,12 +182,7 @@ impl SqliteDatabase {
         let path_str = path.to_string_lossy().to_string();
         // VACUUM INTO requires the target NOT to exist — the counter+pid name
         // guarantees that for a fresh path.
-        {
-            let borrow = self.conn.borrow();
-            let conn = borrow.as_ref().ok_or("Database is closed")?;
-            conn.execute("VACUUM INTO ?1", [&path_str])
-                .map_err(|e| e.to_string())?;
-        }
+        self.backup_to_path(&path_str)?;
         let bytes = ::std::fs::read(&path).map_err(|e| e.to_string())?;
         let _ = ::std::fs::remove_file(&path);
         Ok(bytes)
@@ -139,23 +200,20 @@ impl SqliteDatabase {
                 path
             ));
         }
-        conn.execute("VACUUM INTO ?1", [path])
+        let mut stmt = conn
+            .prepare_single("VACUUM INTO ?1")
             .map_err(|e| e.to_string())?;
+        stmt.bind_positional(1, TursoValue::build_text(path.to_string()))
+            .map_err(|e| e.to_string())?;
+        let res = stmt.execute(None).map_err(|e| e.to_string())?;
+        if res.status != TursoStatusCode::Done {
+            return Err(format!("unexpected turso status: {:?}", res.status));
+        }
         Ok(())
     }
 }
 
-/// Live row-cursor for `Statement#iterate()`. The `Rows` borrow is transmuted
-/// to 'static (same lifetime discipline as `SqliteStatement`: the parent
-/// statement must outlive the iterator — the raw stmt pointer pins it).
-pub struct SqliteIterator {
-    rows: RefCell<Option<rusqlite::Rows<'static>>>,
-    col_names: Vec<String>,
-}
-
-/// Savepoint name counter for nested transactions (Bun maps nested
-/// transactions onto SAVEPOINT/RELEASE automatically).
-static SAVEPOINT_COUNTER: ::std::sync::atomic::AtomicU64 = ::std::sync::atomic::AtomicU64::new(0);
+// ── RunResult / cursor types ──
 
 /// Result of a .run() call.
 pub struct RunResult {
@@ -163,9 +221,13 @@ pub struct RunResult {
     pub last_insert_rowid: i64,
 }
 
-/// Opaque handle wrapping a rusqlite::Statement.
+/// Savepoint name counter for nested transactions (Bun maps nested
+/// transactions onto SAVEPOINT/RELEASE automatically).
+static SAVEPOINT_COUNTER: ::std::sync::atomic::AtomicU64 = ::std::sync::atomic::AtomicU64::new(0);
+
+/// Opaque handle wrapping a turso_sdk_kit::rsapi::TursoStatement.
 pub struct SqliteStatement {
-    stmt: RefCell<Option<rusqlite::Statement<'static>>>,
+    stmt: RefCell<Option<Box<TursoStatement>>>,
     db_ptr: *mut SqliteDatabase,
 }
 
@@ -387,12 +449,12 @@ unsafe fn get_stmt_ptr(cx: *mut JSContext, thisv: Handle<Value>) -> Option<*mut 
     if ptr.is_null() { None } else { Some(ptr) }
 }
 
-// ── Helper: convert rusqlite Value to JSVal ──
+// ── Helper: convert turso Value to JSVal ──
 
-unsafe fn sqlite_value_to_jsval(cx: *mut JSContext, val: rusqlite::types::Value) -> JSVal {
+unsafe fn sqlite_value_to_jsval(cx: *mut JSContext, val: TursoValue) -> JSVal {
     match val {
-        rusqlite::types::Value::Null => NullValue(),
-        rusqlite::types::Value::Integer(n) => {
+        TursoValue::Null => NullValue(),
+        TursoValue::Numeric(Numeric::Integer(n)) => {
             // Keep small integers exact as JS numbers (Int32); fall back to
             // double for i64 values outside the int32 range.
             if n >= i32::MIN as i64 && n <= i32::MAX as i64 {
@@ -401,12 +463,13 @@ unsafe fn sqlite_value_to_jsval(cx: *mut JSContext, val: rusqlite::types::Value)
                 DoubleValue(n as f64)
             }
         }
-        rusqlite::types::Value::Real(f) => DoubleValue(f),
-        rusqlite::types::Value::Text(s) => {
+        TursoValue::Numeric(Numeric::Float(f)) => DoubleValue(f64::from(f)),
+        TursoValue::Text(s) => {
             // BCE (atob-class NUL truncation sweep): SQLite TEXT values may
             // carry embedded NULs (column_bytes contract); CopyZ cut the
             // string at the first 0x00. UTF-8 code points map 1:1 to code
             // units via explicit-length copy.
+            let s = s.as_str();
             let units: Vec<u16> = s.encode_utf16().collect();
             let js_str = if units.is_empty() {
                 JS_NewStringCopyN(cx, c"".as_ptr(), 0)
@@ -421,8 +484,8 @@ unsafe fn sqlite_value_to_jsval(cx: *mut JSContext, val: rusqlite::types::Value)
         }
         // BCE (v-surface P0-2): BLOB columns previously mapped to JS null —
         // silent data loss. Return the bytes as a Buffer (Uint8Array).
-        rusqlite::types::Value::Blob(b) => {
-            let buf = crate::globals::create_buffer_object(cx, &b);
+        TursoValue::Blob(b) => {
+            let buf = crate::globals::create_buffer_object(cx, b.as_slice());
             if buf.is_null() {
                 NullValue()
             } else {
@@ -432,11 +495,11 @@ unsafe fn sqlite_value_to_jsval(cx: *mut JSContext, val: rusqlite::types::Value)
     }
 }
 
-// ── Helper: build a JS row object from a rusqlite Row ──
+// ── Helper: build a JS row object from a statement's current row ──
 
 unsafe fn row_to_js_object(
     cx: *mut JSContext,
-    row: &rusqlite::Row,
+    stmt: &TursoStatement,
     col_names: &[String],
     cx_ref: &mut mozjs::context::JSContext,
 ) -> *mut JSObject {
@@ -445,10 +508,10 @@ unsafe fn row_to_js_object(
         return ::std::ptr::null_mut();
     }
     for (col_idx, col_name) in col_names.iter().enumerate() {
-        let val: rusqlite::Result<rusqlite::types::Value> = row.get(col_idx);
+        let val = stmt.row_value(col_idx).ok();
         let js_val = match val {
-            Ok(v) => sqlite_value_to_jsval(cx, v),
-            Err(_) => NullValue(),
+            Some(v) => sqlite_value_to_jsval(cx, v),
+            None => NullValue(),
         };
         rooted!(&in(cx_ref) let rv = js_val);
         let c_name = ZBox::from_bytes(col_name.as_bytes());
@@ -469,35 +532,37 @@ unsafe fn row_to_js_object(
 // `stmt.execute([])` / `stmt.query([])` — the JS arguments were never
 // forwarded, so EVERY parameterized query failed with "Wrong number of
 // parameters: got 0". These helpers implement the bun:sqlite binding
-// conventions on top of rusqlite's raw-bind API:
+// conventions on top of the turso rsapi bind API:
 //   stmt.run('a', 1)          → variadic positional
 //   stmt.run(['a', 1])        → positional array (single Array arg)
 //   stmt.run({ $name: 'a' })  → named params (implicit prefix inference)
 // Value mapping: null/undefined → NULL, bool → 0/1, number → INTEGER/REAL,
 // string → TEXT, Buffer/TypedArray/number[] → BLOB, BigInt → INTEGER.
 
-/// Convert a single JS value into a rusqlite column value.
+fn turso_exec_err(e: turso_sdk_kit::rsapi::TursoError) -> String {
+    e.to_string()
+}
+
+/// Convert a single JS value into a turso column value.
 #[allow(unsafe_op_in_unsafe_fn)]
-unsafe fn js_val_to_sql_value(cx: *mut JSContext, val: JSVal) -> Result<rusqlite::types::Value, String> {
+unsafe fn js_val_to_sql_value(cx: *mut JSContext, val: JSVal) -> Result<TursoValue, String> {
     if val.is_null() || val.is_undefined() {
-        Ok(rusqlite::types::Value::Null)
+        Ok(TursoValue::Null)
     } else if val.is_boolean() {
-        Ok(rusqlite::types::Value::Integer(if val.to_boolean() { 1 } else { 0 }))
+        Ok(TursoValue::from_i64(if val.to_boolean() { 1 } else { 0 }))
     } else if val.is_int32() {
-        Ok(rusqlite::types::Value::Integer(val.to_int32() as i64))
+        Ok(TursoValue::from_i64(val.to_int32() as i64))
     } else if val.is_double() {
         let d = val.to_double();
         // Integral doubles within the exact-i64 range bind as INTEGER
         // (SQLite type affinity: `WHERE x = 3` must match a bound 3.0).
         if d.fract() == 0.0 && d.abs() <= 9_223_372_036_854_775_807.0 {
-            Ok(rusqlite::types::Value::Integer(d as i64))
+            Ok(TursoValue::from_i64(d as i64))
         } else {
-            Ok(rusqlite::types::Value::Real(d))
+            Ok(TursoValue::from_f64(d))
         }
     } else if val.is_string() {
-        Ok(rusqlite::types::Value::Text(
-            crate::js_to_rust_string(cx, val),
-        ))
+        Ok(TursoValue::build_text(crate::js_to_rust_string(cx, val)))
     } else if val.is_bigint() {
         // BigInt → INTEGER via decimal string (values beyond i64 rejected).
         let mut wrapped_cx = mozjs::context::JSContext::from_ptr(NonNull::new_unchecked(cx));
@@ -511,10 +576,11 @@ unsafe fn js_val_to_sql_value(cx: *mut JSContext, val: JSVal) -> Result<rusqlite
         let s = crate::js_to_rust_string(cx, str_val);
         s.trim()
             .parse::<i64>()
-            .map(rusqlite::types::Value::Integer)
+            .map(TursoValue::from_i64)
             .map_err(|_| format!("BigInt value out of range for INTEGER: {}", s))
     } else if val.is_object() {
-        Ok(rusqlite::types::Value::Blob(crate_buffer_bytes(cx, val)))
+        let bytes = crate_buffer_bytes(cx, val);
+        TursoValue::from_slice(&bytes).map_err(|e| e.to_string())
     } else {
         Err("unsupported parameter value type".to_string())
     }
@@ -652,7 +718,7 @@ unsafe fn js_get_prop_val(cx: *mut JSContext, obj: *mut JSObject, name: &str) ->
 #[allow(unsafe_op_in_unsafe_fn)]
 unsafe fn bind_stmt_args(
     cx: *mut JSContext,
-    stmt: &mut rusqlite::Statement<'_>,
+    stmt: &mut TursoStatement,
     args: &CallArgs,
     start: u32,
     end: u32,
@@ -662,7 +728,7 @@ unsafe fn bind_stmt_args(
         return Ok(());
     }
     let first = *args.get(start).ptr;
-    let needed = stmt.parameter_count();
+    let needed = stmt.parameters_count();
 
     // Single Array argument → positional binding from its elements.
     if argc == 1 && first.is_object() && !is_binary_object(cx, first) {
@@ -694,9 +760,8 @@ unsafe fn bind_stmt_args(
                 );
                 let v = js_val_to_sql_value(cx, elem)
                     .map_err(|e| format!("parameter {} invalid: {}", i + 1, e))?;
-                stmt
-                    .raw_bind_parameter((i as usize) + 1, &v)
-                    .map_err(|e| e.to_string())?;
+                stmt.bind_positional((i as usize) + 1, v)
+                    .map_err(turso_exec_err)?;
             }
             return Ok(());
         }
@@ -706,15 +771,14 @@ unsafe fn bind_stmt_args(
     // `{ name: v }` binds `$name`/`@name`/`:name`.
     if argc == 1 && first.is_object() && !is_binary_object(cx, first) {
         let obj = first.to_object();
-        let count = stmt.parameter_count();
+        let count = stmt.parameters_count();
         for idx in 1..=count {
             let name = match stmt.parameter_name(idx) {
                 Some(n) => n.to_string(),
                 None => {
                     return Err(
-                        "cannot mix named and positional parameters in one query"
-                            .to_string(),
-                    )
+                        "cannot mix named and positional parameters in one query".to_string()
+                    );
                 }
             };
             // Exact ("$x") first, then sigil-less ("x").
@@ -732,9 +796,7 @@ unsafe fn bind_stmt_args(
             }
             let sql_val = js_val_to_sql_value(cx, v)
                 .map_err(|e| format!("parameter {} invalid: {}", name, e))?;
-            stmt
-                .raw_bind_parameter(idx, &sql_val)
-                .map_err(|e| e.to_string())?;
+            stmt.bind_positional(idx, sql_val).map_err(turso_exec_err)?;
         }
         return Ok(());
     }
@@ -749,9 +811,8 @@ unsafe fn bind_stmt_args(
     for i in start..end {
         let v = js_val_to_sql_value(cx, *args.get(i).ptr)
             .map_err(|e| format!("parameter {} invalid: {}", i - start + 1, e))?;
-        stmt
-            .raw_bind_parameter((i - start + 1) as usize, &v)
-            .map_err(|e| e.to_string())?;
+        stmt.bind_positional((i - start + 1) as usize, v)
+            .map_err(turso_exec_err)?;
     }
     Ok(())
 }
@@ -877,7 +938,7 @@ unsafe extern "C" fn database_run(cx: *mut JSContext, argc: u32, vp: *mut JSVal)
                 return false;
             }
         };
-        let mut stmt = match conn.prepare(&sql) {
+        let mut stmt = match conn.prepare_single(&sql) {
             Ok(s) => s,
             Err(e) => {
                 let msg = ZBox::from_vec(e.to_string().into_bytes());
@@ -886,15 +947,22 @@ unsafe extern "C" fn database_run(cx: *mut JSContext, argc: u32, vp: *mut JSVal)
             }
         };
         // bind_stmt_args is unsafe due to JS API use.
-        if let Err(e) = unsafe { bind_stmt_args(cx, &mut stmt, &args, 1, argc) } {
+        if let Err(e) = unsafe { bind_stmt_args(cx, &mut *stmt, &args, 1, argc) } {
             let msg = ZBox::from_vec(e.into_bytes());
             JS_ReportErrorUTF8(cx, c"%s".as_ptr(), msg.as_ptr());
             return false;
         }
-        match stmt.raw_execute() {
-            Ok(changed) => {
+        match stmt.execute(None) {
+            Ok(res) => {
+                if res.status != TursoStatusCode::Done {
+                    let msg = ZBox::from_vec(
+                        format!("unexpected turso status: {:?}", res.status).into_bytes(),
+                    );
+                    JS_ReportErrorUTF8(cx, c"%s".as_ptr(), msg.as_ptr());
+                    return false;
+                }
                 let result = RunResult {
-                    changes: changed as u64,
+                    changes: res.rows_changed,
                     last_insert_rowid: conn.last_insert_rowid(),
                 };
                 report_run_result(cx, &args, &result);
@@ -1029,14 +1097,10 @@ unsafe extern "C" fn database_prepare(cx: *mut JSContext, argc: u32, vp: *mut JS
     };
     let conn = conn.as_ref().unwrap();
 
-    match conn.prepare(&sql) {
+    match conn.prepare_single(&sql) {
         Ok(stmt) => {
-            // Transmute lifetime: the Statement borrows Connection, but we
-            // manage the lifetime manually — the DB must outlive the Statement.
-            let stmt_static: rusqlite::Statement<'static> =
-                ::std::mem::transmute::<_, rusqlite::Statement<'static>>(stmt);
             let sqlite_stmt = SqliteStatement {
-                stmt: RefCell::new(Some(stmt_static)),
+                stmt: RefCell::new(Some(stmt)),
                 db_ptr,
             };
             let stmt_ptr = Box::into_raw(Box::new(sqlite_stmt)) as *const ::std::os::raw::c_void;
@@ -1135,19 +1199,34 @@ unsafe extern "C" fn statement_run(cx: *mut JSContext, _argc: u32, vp: *mut JSVa
         }
     };
 
+    // Statement reuse: rsapi execute() does not auto-reset; reset clears
+    // prior bindings/state so every call starts fresh (matches rusqlite
+    // raw_query/raw_execute behavior).
+    if let Err(e) = stmt.reset() {
+        let msg = ZBox::from_vec(e.to_string().into_bytes());
+        JS_ReportErrorUTF8(cx, c"%s".as_ptr(), msg.as_ptr());
+        return false;
+    }
+
     // BCE (v-surface P0-2): forward the JS arguments to the bound statement.
-    if let Err(e) = bind_stmt_args(cx, stmt, &args, 0, _argc) {
+    if let Err(e) = bind_stmt_args(cx, &mut **stmt, &args, 0, _argc) {
         let msg = ZBox::from_vec(e.into_bytes());
         JS_ReportErrorUTF8(cx, c"%s".as_ptr(), msg.as_ptr());
         return false;
     }
 
-    // raw_execute returns the rows changed by THIS statement — do NOT delta
-    // conn.changes() (that counter holds the MOST RECENT statement's count,
-    // so before/after subtraction zeroes out for consecutive statements).
-    match stmt.raw_execute() {
-        Ok(changed) => {
-            let changes = changed as u64;
+    // execute() returns rows_changed for THIS statement (TursoExecutionResult),
+    // a direct replacement for rusqlite raw_execute's usize.
+    match stmt.execute(None) {
+        Ok(res) => {
+            if res.status != TursoStatusCode::Done {
+                let msg = ZBox::from_vec(
+                    format!("unexpected turso status: {:?}", res.status).into_bytes(),
+                );
+                JS_ReportErrorUTF8(cx, c"%s".as_ptr(), msg.as_ptr());
+                return false;
+            }
+            let changes = res.rows_changed;
             let last_insert_rowid = conn.last_insert_rowid();
 
             let mut wrapped_cx = mozjs::context::JSContext::from_ptr(NonNull::new_unchecked(cx));
@@ -1213,23 +1292,34 @@ unsafe extern "C" fn statement_get(cx: *mut JSContext, _argc: u32, vp: *mut JSVa
 
     let col_count = stmt.column_count();
     let col_names: Vec<String> = (0..col_count)
-        .map(|i| stmt.column_name(i).unwrap_or("unknown").to_string())
+        .map(|i| {
+            stmt.column_name(i)
+                .unwrap_or_else(|_| "unknown".to_string())
+        })
         .collect();
 
+    // Statement reuse: reset clears prior bindings/state (rusqlite raw_query
+    // reset equivalent).
+    if let Err(e) = stmt.reset() {
+        let msg = ZBox::from_vec(e.to_string().into_bytes());
+        JS_ReportErrorUTF8(cx, c"%s".as_ptr(), msg.as_ptr());
+        return false;
+    }
+
     // BCE (v-surface P0-2): forward the JS arguments to the bound statement.
-    if let Err(e) = bind_stmt_args(cx, stmt, &args, 0, _argc) {
+    if let Err(e) = bind_stmt_args(cx, &mut **stmt, &args, 0, _argc) {
         let msg = ZBox::from_vec(e.into_bytes());
         JS_ReportErrorUTF8(cx, c"%s".as_ptr(), msg.as_ptr());
         return false;
     }
 
-    let mut rows = stmt.raw_query();
-
-    match rows.next() {
-        Ok(Some(row)) => {
+    // rsapi step loop: prepare_single produces a fresh statement; step advances
+    // the cursor one row. A done/empty result is JS null.
+    match stmt.step(None) {
+        Ok(TursoStatusCode::Row) => {
             let mut wrapped_cx = mozjs::context::JSContext::from_ptr(NonNull::new_unchecked(cx));
             let cx_ref = &mut wrapped_cx;
-            let row_obj = row_to_js_object(cx, &row, &col_names, cx_ref);
+            let row_obj = row_to_js_object(cx, &**stmt, &col_names, cx_ref);
             if row_obj.is_null() {
                 args.rval().set(UndefinedValue());
             } else {
@@ -1237,9 +1327,14 @@ unsafe extern "C" fn statement_get(cx: *mut JSContext, _argc: u32, vp: *mut JSVa
             }
             true
         }
-        Ok(None) => {
+        Ok(TursoStatusCode::Done) => {
             args.rval().set(NullValue());
             true
+        }
+        Ok(TursoStatusCode::Io) => {
+            let msg = ZBox::from_bytes("turso step returned IO in sync mode".as_bytes());
+            JS_ReportErrorUTF8(cx, c"%s".as_ptr(), msg.as_ptr());
+            false
         }
         Err(e) => {
             let msg = ZBox::from_vec(e.to_string().into_bytes());
@@ -1278,7 +1373,10 @@ unsafe extern "C" fn statement_all(cx: *mut JSContext, _argc: u32, vp: *mut JSVa
 
     let col_count = stmt.column_count();
     let col_names: Vec<String> = (0..col_count)
-        .map(|i| stmt.column_name(i).unwrap_or("unknown").to_string())
+        .map(|i| {
+            stmt.column_name(i)
+                .unwrap_or_else(|_| "unknown".to_string())
+        })
         .collect();
 
     let mut wrapped_cx = mozjs::context::JSContext::from_ptr(NonNull::new_unchecked(cx));
@@ -1289,20 +1387,26 @@ unsafe extern "C" fn statement_all(cx: *mut JSContext, _argc: u32, vp: *mut JSVa
         return true;
     }
 
+    // Statement reuse: reset clears prior bindings/state (rusqlite raw_query
+    // reset equivalent).
+    if let Err(e) = stmt.reset() {
+        let msg = ZBox::from_vec(e.to_string().into_bytes());
+        JS_ReportErrorUTF8(cx, c"%s".as_ptr(), msg.as_ptr());
+        return false;
+    }
+
     // BCE (v-surface P0-2): forward the JS arguments to the bound statement.
-    if let Err(e) = bind_stmt_args(cx, stmt, &args, 0, _argc) {
+    if let Err(e) = bind_stmt_args(cx, &mut **stmt, &args, 0, _argc) {
         let msg = ZBox::from_vec(e.into_bytes());
         JS_ReportErrorUTF8(cx, c"%s".as_ptr(), msg.as_ptr());
         return false;
     }
 
-    let mut rows = stmt.raw_query();
-
     let mut row_idx: u32 = 0;
     loop {
-        match rows.next() {
-            Ok(Some(row)) => {
-                let row_obj = row_to_js_object(cx, &row, &col_names, cx_ref);
+        match stmt.step(None) {
+            Ok(TursoStatusCode::Row) => {
+                let row_obj = row_to_js_object(cx, &**stmt, &col_names, cx_ref);
                 if row_obj.is_null() {
                     break;
                 }
@@ -1315,7 +1419,12 @@ unsafe extern "C" fn statement_all(cx: *mut JSContext, _argc: u32, vp: *mut JSVa
                 );
                 row_idx += 1;
             }
-            Ok(None) => break,
+            Ok(TursoStatusCode::Done) => break,
+            Ok(TursoStatusCode::Io) => {
+                let msg = ZBox::from_bytes("turso step returned IO in sync mode".as_bytes());
+                JS_ReportErrorUTF8(cx, c"%s".as_ptr(), msg.as_ptr());
+                return false;
+            }
             Err(e) => {
                 let msg = ZBox::from_vec(e.to_string().into_bytes());
                 JS_ReportErrorUTF8(cx, c"%s".as_ptr(), msg.as_ptr());
@@ -1375,11 +1484,7 @@ unsafe fn trampoline_prop(cx: *mut JSContext, fn_obj: *mut JSObject, name: &str)
 }
 
 #[allow(unsafe_op_in_unsafe_fn)]
-unsafe extern "C" fn database_transaction(
-    cx: *mut JSContext,
-    argc: u32,
-    vp: *mut JSVal,
-) -> bool {
+unsafe extern "C" fn database_transaction(cx: *mut JSContext, argc: u32, vp: *mut JSVal) -> bool {
     let args = CallArgs::from_vp(vp, argc);
     let thisv = args.thisv();
 
@@ -1409,10 +1514,14 @@ unsafe extern "C" fn database_transaction(
     // trampoline; the mode rides along as a hidden property.
     let mut wrapped_cx = mozjs::context::JSContext::from_ptr(NonNull::new_unchecked(cx));
     let cx_ref = &mut wrapped_cx;
-    let build_variant = |cx: *mut JSContext,
-                         mode: Option<&'static str>|
-     -> Option<*mut JSObject> {
-        let f = JS_NewFunction(cx, Some(transaction_trampoline), 0, 0, c"transaction".as_ptr());
+    let build_variant = |cx: *mut JSContext, mode: Option<&'static str>| -> Option<*mut JSObject> {
+        let f = JS_NewFunction(
+            cx,
+            Some(transaction_trampoline),
+            0,
+            0,
+            c"transaction".as_ptr(),
+        );
         if f.is_null() {
             return None;
         }
@@ -1425,13 +1534,7 @@ unsafe extern "C" fn database_transaction(
         rooted!(&in(cr) let fo = fobj);
         let fo_h = fo.handle().into();
         rooted!(&in(cr) let db_v = PrivateValue(db_ptr as *const ::std::os::raw::c_void));
-        if !JS_DefineProperty(
-            cx,
-            fo_h,
-            c"_dbPtr".as_ptr(),
-            db_v.handle().into(),
-            0,
-        ) {
+        if !JS_DefineProperty(cx, fo_h, c"_dbPtr".as_ptr(), db_v.handle().into(), 0) {
             return None;
         }
         rooted!(&in(cr) let fn_v = ObjectValue(fn_arg.get()));
@@ -1485,11 +1588,7 @@ unsafe extern "C" fn database_transaction(
 /// The transaction wrapper body: BEGIN/SAVEPOINT → call user fn with the
 /// caller's args → COMMIT/RELEASE (ROLLBACK on error or JS exception).
 #[allow(unsafe_op_in_unsafe_fn)]
-unsafe extern "C" fn transaction_trampoline(
-    cx: *mut JSContext,
-    argc: u32,
-    vp: *mut JSVal,
-) -> bool {
+unsafe extern "C" fn transaction_trampoline(cx: *mut JSContext, argc: u32, vp: *mut JSVal) -> bool {
     let args = CallArgs::from_vp(vp, argc);
     let callee = args.calleev();
     if !callee.is_object() {
@@ -1549,8 +1648,8 @@ unsafe extern "C" fn transaction_trampoline(
             JS_ReportErrorUTF8(cx, c"%s".as_ptr(), msg.as_ptr());
             return false;
         };
-        if let Err(e) = conn.execute_batch(&begin_sql) {
-            let msg = ZBox::from_vec(e.to_string().into_bytes());
+        if let Err(e) = db.exec_prepared(conn, &begin_sql) {
+            let msg = ZBox::from_vec(e.into_bytes());
             JS_ReportErrorUTF8(cx, c"%s".as_ptr(), msg.as_ptr());
             return false;
         }
@@ -1589,7 +1688,7 @@ unsafe extern "C" fn transaction_trampoline(
         };
         let borrow = db.conn.borrow();
         if let Some(conn) = borrow.as_ref() {
-            let _ = conn.execute_batch(&rollback_sql);
+            let _ = db.exec_prepared(conn, &rollback_sql);
         }
         return false;
     }
@@ -1605,8 +1704,8 @@ unsafe extern "C" fn transaction_trampoline(
             JS_ReportErrorUTF8(cx, c"%s".as_ptr(), msg.as_ptr());
             return false;
         };
-        if let Err(e) = conn.execute_batch(&commit_sql) {
-            let msg = ZBox::from_vec(e.to_string().into_bytes());
+        if let Err(e) = db.exec_prepared(conn, &commit_sql) {
+            let msg = ZBox::from_vec(e.into_bytes());
             JS_ReportErrorUTF8(cx, c"%s".as_ptr(), msg.as_ptr());
             return false;
         }
@@ -1620,11 +1719,7 @@ unsafe extern "C" fn transaction_trampoline(
 // ── Database.serialize() → Buffer (real VACUUM INTO snapshot) ──────────────
 
 #[allow(unsafe_op_in_unsafe_fn)]
-unsafe extern "C" fn database_serialize(
-    cx: *mut JSContext,
-    _argc: u32,
-    vp: *mut JSVal,
-) -> bool {
+unsafe extern "C" fn database_serialize(cx: *mut JSContext, _argc: u32, vp: *mut JSVal) -> bool {
     let args = CallArgs::from_vp(vp, _argc);
     let thisv = args.thisv();
 
@@ -1733,9 +1828,17 @@ unsafe extern "C" fn database_backup(cx: *mut JSContext, argc: u32, vp: *mut JSV
 // ── Statement.iterate(...params?) → row iterator ───────────────────────────
 //
 // Bun contract: `for (const row of stmt.iterate(params...))` — each call
-// starts a FRESH iteration (raw_query resets the statement), next() returns
-// the row object and undefined at exhaustion, and the object is itself its
-// own Symbol.iterator.
+// starts a FRESH iteration, next() returns the row object and undefined at
+// exhaustion, and the object is itself its own Symbol.iterator.
+//
+// The iterator holds the owning SqliteStatement pointer (same raw-pointer
+// lifetime discipline as the statement itself: the JS Statement object owns
+// the heap allocation). Each next() advances the statement with step(None).
+
+pub struct SqliteIterator {
+    stmt_ptr: *mut SqliteStatement,
+    col_names: Vec<String>,
+}
 
 #[allow(unsafe_op_in_unsafe_fn)]
 unsafe extern "C" fn statement_iterate(cx: *mut JSContext, argc: u32, vp: *mut JSVal) -> bool {
@@ -1753,7 +1856,6 @@ unsafe extern "C" fn statement_iterate(cx: *mut JSContext, argc: u32, vp: *mut J
 
     let sqlite_stmt = &*stmt_ptr;
     let col_names;
-    let rows;
     {
         let mut stmt_borrow = sqlite_stmt.stmt.borrow_mut();
         let stmt = match stmt_borrow.as_mut() {
@@ -1766,24 +1868,27 @@ unsafe extern "C" fn statement_iterate(cx: *mut JSContext, argc: u32, vp: *mut J
         };
 
         col_names = (0..stmt.column_count())
-            .map(|i| stmt.column_name(i).unwrap_or("unknown").to_string())
+            .map(|i| {
+                stmt.column_name(i)
+                    .unwrap_or_else(|_| "unknown".to_string())
+            })
             .collect::<Vec<_>>();
 
-        if let Err(e) = bind_stmt_args(cx, stmt, &args, 0, argc) {
-            let msg = ZBox::from_vec(e.into_bytes());
+        if let Err(e) = stmt.reset() {
+            let msg = ZBox::from_vec(e.to_string().into_bytes());
             JS_ReportErrorUTF8(cx, c"%s".as_ptr(), msg.as_ptr());
             return false;
         }
 
-        let r = stmt.raw_query();
-        // SAFETY: same lifetime discipline as SqliteStatement — the parent
-        // statement (pinned via stmt_ptr) outlives this cursor; the RefCell
-        // borrows are dropped before any JS re-enters.
-        rows = ::std::mem::transmute::<_, rusqlite::Rows<'static>>(r);
+        if let Err(e) = bind_stmt_args(cx, &mut **stmt, &args, 0, argc) {
+            let msg = ZBox::from_vec(e.into_bytes());
+            JS_ReportErrorUTF8(cx, c"%s".as_ptr(), msg.as_ptr());
+            return false;
+        }
     }
 
     let iter = Box::new(SqliteIterator {
-        rows: RefCell::new(Some(rows)),
+        stmt_ptr,
         col_names,
     });
     let iter_ptr = Box::into_raw(iter) as *const ::std::os::raw::c_void;
@@ -1809,11 +1914,11 @@ unsafe extern "C" fn statement_iterate(cx: *mut JSContext, argc: u32, vp: *mut J
     );
     // Symbol.iterator → this (for..of support).
     let sym_key = mozjs_sys::jsapi::JS::PropertyKey {
-    asBits_: mozjs::glue::bao_GetWellKnownSymbolKeyRaw(
-        cx,
-        mozjs_sys::jsapi::JS::SymbolCode::iterator as u32,
-    ),
-};
+        asBits_: mozjs::glue::bao_GetWellKnownSymbolKeyRaw(
+            cx,
+            mozjs_sys::jsapi::JS::SymbolCode::iterator as u32,
+        ),
+    };
     let fn_js = JS_NewFunction(cx, Some(iterator_self), 0, 0, c"[Symbol.iterator]".as_ptr());
     if !fn_js.is_null() {
         let fn_obj = JS_GetFunctionObject(fn_js);
@@ -1875,20 +1980,23 @@ unsafe extern "C" fn iterator_next(cx: *mut JSContext, _argc: u32, vp: *mut JSVa
     let iter_ptr = iter_val.to_private() as *mut SqliteIterator;
     let iter = &*iter_ptr;
 
-    // Row borrows Rows, so the row object is built INSIDE the borrow scope.
+    let sqlite_stmt = &*iter.stmt_ptr;
     enum StepOutcome {
         Row(*mut JSObject),
         Done,
         Err(String),
     }
     let outcome = {
-        let mut rows_borrow = iter.rows.borrow_mut();
-        match rows_borrow.as_mut() {
-            Some(rows) => match rows.next() {
-                Ok(Some(row)) => {
-                    StepOutcome::Row(row_to_js_object(cx, &row, &iter.col_names, cx_ref))
+        let mut stmt_borrow = sqlite_stmt.stmt.borrow_mut();
+        match stmt_borrow.as_mut() {
+            Some(stmt) => match stmt.step(None) {
+                Ok(TursoStatusCode::Row) => {
+                    StepOutcome::Row(row_to_js_object(cx, &**stmt, &iter.col_names, cx_ref))
                 }
-                Ok(None) => StepOutcome::Done,
+                Ok(TursoStatusCode::Done) => StepOutcome::Done,
+                Ok(TursoStatusCode::Io) => {
+                    StepOutcome::Err("turso step returned IO in sync mode".to_string())
+                }
                 Err(e) => StepOutcome::Err(e.to_string()),
             },
             None => StepOutcome::Done,
@@ -1904,19 +2012,43 @@ unsafe extern "C" fn iterator_next(cx: *mut JSContext, _argc: u32, vp: *mut JSVa
     match outcome {
         StepOutcome::Row(row_obj) => {
             rooted!(&in(cx_ref) let dv = BooleanValue(false));
-            JS_DefineProperty(cx, rh, c"done".as_ptr(), dv.handle().into(), JSPROP_ENUMERATE as u32);
+            JS_DefineProperty(
+                cx,
+                rh,
+                c"done".as_ptr(),
+                dv.handle().into(),
+                JSPROP_ENUMERATE as u32,
+            );
             if !row_obj.is_null() {
                 rooted!(&in(cx_ref) let rv = ObjectValue(row_obj));
-                JS_DefineProperty(cx, rh, c"value".as_ptr(), rv.handle().into(), JSPROP_ENUMERATE as u32);
+                JS_DefineProperty(
+                    cx,
+                    rh,
+                    c"value".as_ptr(),
+                    rv.handle().into(),
+                    JSPROP_ENUMERATE as u32,
+                );
             }
             args.rval().set(ObjectValue(result_obj.get()));
             true
         }
         StepOutcome::Done => {
             rooted!(&in(cx_ref) let dv = BooleanValue(true));
-            JS_DefineProperty(cx, rh, c"done".as_ptr(), dv.handle().into(), JSPROP_ENUMERATE as u32);
+            JS_DefineProperty(
+                cx,
+                rh,
+                c"done".as_ptr(),
+                dv.handle().into(),
+                JSPROP_ENUMERATE as u32,
+            );
             rooted!(&in(cx_ref) let uv = UndefinedValue());
-            JS_DefineProperty(cx, rh, c"value".as_ptr(), uv.handle().into(), JSPROP_ENUMERATE as u32);
+            JS_DefineProperty(
+                cx,
+                rh,
+                c"value".as_ptr(),
+                uv.handle().into(),
+                JSPROP_ENUMERATE as u32,
+            );
             args.rval().set(ObjectValue(result_obj.get()));
             true
         }
@@ -2070,12 +2202,26 @@ mod tests {
 
         let borrow = db.conn.borrow();
         let conn = borrow.as_ref().unwrap();
-        let mut stmt = conn.prepare("SELECT id, val FROM t ORDER BY id").unwrap();
-        let rows: Vec<(i64, String)> = stmt
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
-            .unwrap()
-            .filter_map(|r| r.ok())
-            .collect();
+        let mut stmt = conn
+            .prepare_single("SELECT id, val FROM t ORDER BY id")
+            .unwrap();
+        let mut rows: Vec<(i64, String)> = Vec::new();
+        loop {
+            match stmt.step(None).unwrap() {
+                TursoStatusCode::Row => {
+                    let id = stmt.row_value(0).unwrap().as_int().unwrap_or(-1);
+                    let val = stmt
+                        .row_value(1)
+                        .unwrap()
+                        .to_text()
+                        .unwrap_or("")
+                        .to_string();
+                    rows.push((id, val));
+                }
+                TursoStatusCode::Done => break,
+                other => panic!("unexpected turso status: {other:?}"),
+            }
+        }
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].0, 1);
         assert_eq!(rows[0].1, "a");
