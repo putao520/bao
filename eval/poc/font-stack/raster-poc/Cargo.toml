@@ -1,0 +1,18 @@
+[package]
+name = "font-raster-poc"
+version = "0.1.0"
+edition = "2021"
+publish = false
+# @trace REQ-PURE-014: FreeType / swash / fontdue pixel comparison carrier.
+
+[dependencies]
+freetype-sys = "=0.23.0"
+swash = "=0.2.10"
+fontdue = "=0.9.5"
+skrifa = "=0.50.0"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.157"
+sha2 = "=0.11.3"
+png = "=0.18.1"
+
+[workspace]
